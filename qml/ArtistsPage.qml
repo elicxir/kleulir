@@ -3,16 +3,21 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Kleulir
 
-// Album artists as a compact multi-column list. The server has no artist pictures,
-// so names carry the page rather than a grid of portraits.
+// Artists as a compact multi-column list: few have a picture, so names carry the page
+// rather than a grid of portraits. An eos server lists everybody credited on a song
+// (composers, guests); "With albums" narrows that to the album artists.
 Item {
     id: root
 
     property string filter: ""
+    property string scope: "all"       // all | albums
+    // Some artist has no album of their own: only then is there anything to narrow.
+    readonly property bool mixed: Library.artists.some(a => a.albumCount === 0)
     readonly property var shown: {
         const text = filter.trim().toLowerCase()
-        return text.length === 0 ? Library.artists
-                                 : Library.artists.filter(a => a.name.toLowerCase().indexOf(text) >= 0)
+        const albumsOnly = mixed && scope === "albums"
+        return Library.artists.filter(a => (!albumsOnly || a.albumCount > 0)
+                                           && (text.length === 0 || a.name.toLowerCase().indexOf(text) >= 0))
     }
 
     ColumnLayout {
@@ -40,6 +45,15 @@ Item {
                 Layout.alignment: Qt.AlignBaseline
             }
             Item { Layout.fillWidth: true }
+            Segmented {
+                visible: root.mixed
+                options: [
+                    { key: "all", label: "All" },
+                    { key: "albums", label: "With albums" }
+                ]
+                current: root.scope
+                onPicked: key => root.scope = key
+            }
             TextField {
                 id: filterField
                 implicitWidth: 220
@@ -117,8 +131,13 @@ Item {
                             font.pixelSize: 14
                             elide: Text.ElideRight
                         }
+                        // How much is theirs: albums when they have any, else songs.
                         Text {
-                            text: cell.modelData.albumCount
+                            text: cell.modelData.albumCount > 0
+                                  ? cell.modelData.albumCount + (cell.modelData.albumCount === 1 ? " album" : " albums")
+                                  : cell.modelData.songCount > 0
+                                    ? cell.modelData.songCount + (cell.modelData.songCount === 1 ? " song" : " songs")
+                                    : ""
                             color: Theme.textFaint
                             font.pixelSize: Theme.fontSmall
                             font.features: { "tnum": 1 }

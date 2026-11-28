@@ -445,20 +445,38 @@ void Library::loadStarred() {
 void Library::refreshArtists() {
   auto api = Session::instance()->api();
   if (!api) return;
-  Session::async([this, api] {
+  // An eos server lists everybody who is credited on anything; getArtists knows the
+  // album artists only, so a composer or a guest would have no entry.
+  const bool everyone = Session::instance()->hasFeature(QStringLiteral("artistDetail"));
+  Session::async([this, api, everyone] {
     QVariantList list;
     try {
-      const auto all = api->artists();
-      for (const ArtistIndex& group : all.index) {
-        for (const Artist& a : group.artists) {
+      if (everyone) {
+        for (const ArtistInfo& a : api->ext_artists()) {
+          if (a.album_count == 0 && a.song_count == 0 && a.roles.empty()) continue;  // nothing is theirs any more
           list.append(QVariantMap{
               {"id", qs(a.id)},
               {"name", qs(a.name)},
               {"albumCount", a.album_count},
-              {"index", qs(group.name)},
-              // The artist's picture; empty for most (the server has one only when given).
+              {"songCount", a.song_count},
+              {"index", QString()},
               {"coverArt", qs(a.cover_art)},
           });
+        }
+      } else {
+        const auto all = api->artists();
+        for (const ArtistIndex& group : all.index) {
+          for (const Artist& a : group.artists) {
+            list.append(QVariantMap{
+                {"id", qs(a.id)},
+                {"name", qs(a.name)},
+                {"albumCount", a.album_count},
+                {"songCount", 0},
+                {"index", qs(group.name)},
+                // The artist's picture; empty for most (the server has one only when given).
+                {"coverArt", qs(a.cover_art)},
+            });
+          }
         }
       }
     } catch (const std::exception& e) {
@@ -473,26 +491,94 @@ void Library::refreshArtists() {
   });
 }
 
+namespace {
+
+// The roles an artist can have on a song, in the order they are named.
+const char* const kRoles[] = {"artist", "composer", "lyricist", "arranger", "conductor", "performer"};
+const char* const kRoleNames[] = {"Artist", "Composer", "Lyricist", "Arranger", "Conductor", "Performer"};
+
+// An artist's songs, each once, under a heading that says what the artist did on it
+// ("Artist · Composer", "Composer", ...). Headings come in the order of the roles; the
+// songs keep the server's order (by release).
+QVariantList creditedSongs(const std::vector<ArtistCredit>& credits) {
+  struct Entry {
+    const Song* song;
+    unsigned roles = 0;  // bit i: kRoles[i]; bit 6: anything else
+  };
+  std::vector<Entry> entries;
+  QHash<QString, int> at;
+  for (const ArtistCredit& credit : credits) {
+    unsigned bit = 1u << 6;
+    for (int i = 0; i < 6; ++i)
+      if (credit.role == kRoles[i]) bit = 1u << i;
+    for (const Song& s : credit.songs) {
+      const QString id = qs(s.id);
+      auto found = at.find(id);
+      if (found == at.end()) {
+        at.insert(id, static_cast<int>(entries.size()));
+        entries.push_back({&s, bit});
+      } else {
+        entries[*found].roles |= bit;
+      }
+    }
+  }
+  auto label = [](unsigned roles) {
+    QStringList names;
+    for (int i = 0; i < 6; ++i)
+      if (roles & (1u << i)) names << QString::fromLatin1(kRoleNames[i]);
+    if (roles & (1u << 6)) names << QStringLiteral("Other");
+    return names.join(QStringLiteral(" · "));
+  };
+  // By the first role, the songs with more of the artist's roles ahead: "Artist ·
+  // Composer", "Artist", "Composer".
+  auto rank = [](unsigned roles) {
+    unsigned key = 0;
+    for (int i = 0; i < 7; ++i) key = key * 2 + ((roles >> i) & 1u);
+    return ~key;
+  };
+  std::stable_sort(entries.begin(), entries.end(),
+                   [&](const Entry& a, const Entry& b) { return rank(a.roles) < rank(b.roles); });
+  QVariantList songs;
+  for (const Entry& e : entries) songs.append(trackMap(*e.song, label(e.roles)));
+  return songs;
+}
+
+}  // namespace
+
 void Library::loadArtist(const QString& id) {
   auto api = Session::instance()->api();
   if (!api) {
     whenReady([this, id] { loadArtist(id); });
     return;
   }
-  Session::async([this, api, id] {
+  const bool detailed = Session::instance()->hasFeature(QStringLiteral("artistDetail"));
+  Session::async([this, api, id, detailed] {
     try {
-      const auto artist = api->artist(id.toStdString());
-      QVariantList albums;
-      for (const Album& a : artist.albums) albums.append(albumMap(a));
-      const QVariantMap map{
-          {"id", id}, {"name", qs(artist.name)}, {"albums", albums}, {"coverArt", qs(artist.cover_art)}};
-      deliver(api, [this, id, map, albums] {
+      QVariantList albums, songs;
+      QString name, coverArt;
+      if (detailed) {
+        const auto detail = api->ext_artist(id.toStdString());
+        for (const Album& a : detail.albums) albums.append(albumMap(a));
+        songs = creditedSongs(detail.credits);
+        name = qs(detail.artist.name);
+        coverArt = qs(detail.artist.cover_art);
+      } else {
+        const auto artist = api->artist(id.toStdString());
+        for (const Album& a : artist.albums) albums.append(albumMap(a));
+        name = qs(artist.name);
+        coverArt = qs(artist.cover_art);
+      }
+      const QVariantMap map{{"id", id}, {"name", name}, {"albums", albums}, {"songs", songs}, {"coverArt", coverArt}};
+      deliver(api, [this, id, map, albums, songs] {
         absorbStars(albums);
+        absorbStars(songs);
         emit artistLoaded(id, map);
       });
     } catch (const std::exception& e) {
       report(e);
-      deliver(api, [this, id] { emit artistLoaded(id, {{"id", id}, {"name", QString()}, {"albums", QVariantList()}}); });
+      deliver(api, [this, id] {
+        emit artistLoaded(id, {{"id", id}, {"name", QString()}, {"albums", QVariantList()}, {"songs", QVariantList()}});
+      });
     }
   });
 }
