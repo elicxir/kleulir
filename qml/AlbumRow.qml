@@ -2,10 +2,30 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Kleulir
 
-// One horizontal row of album covers (search results, starred albums).
+// One horizontal row of album covers (search results, starred albums, an artist's
+// albums). It scrolls sideways; page(-1) / page(1) move it by about a screenful, for
+// arrow buttons a page puts beside its heading (canLeft / canRight say when).
 ListView {
     id: row
     property var albums: []
+    // Under the title: the year instead of the artist, where the artist is the page's own.
+    property bool showYear: false
+
+    readonly property bool canLeft: contentX > originX + 1
+    readonly property bool canRight: contentX < originX + contentWidth - width - 1
+    function page(direction) {
+        const step = Math.max(156, Math.floor(width / 156) * 156)   // whole cards
+        const target = Math.max(originX, Math.min(originX + contentWidth - width, contentX + direction * step))
+        slide.to = target
+        slide.restart()
+    }
+    NumberAnimation {
+        id: slide
+        target: row
+        property: "contentX"
+        duration: 220
+        easing.type: Easing.OutCubic
+    }
 
     implicitHeight: 196
     orientation: ListView.Horizontal
@@ -41,7 +61,7 @@ ListView {
             }
             Text {
                 width: parent.width
-                text: card.modelData.artist
+                text: row.showYear ? (card.modelData.year > 0 ? card.modelData.year : "") : card.modelData.artist
                 color: Theme.textDim
                 font.pixelSize: Theme.fontSmall
                 elide: Text.ElideRight

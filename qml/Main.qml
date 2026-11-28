@@ -306,6 +306,10 @@ ApplicationWindow {
             const parts = demoGraph.substring(13).split(",")
             Nav.go({ page: "graph", seed: parts[0], label: "", mode: parts[1] || "related" })
         }
+        // `--demo-artist=<artist id>`: open that artist's page.
+        const demoArtist = Qt.application.arguments.find(a => a.startsWith("--demo-artist="))
+        if (demoArtist)
+            Nav.openArtist(demoArtist.substring(14), "")
         // `--demo-song=<song id>`: open that song's details.
         const demoDetails = Qt.application.arguments.find(a => a.startsWith("--demo-song="))
         if (demoDetails)

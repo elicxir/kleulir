@@ -32,8 +32,9 @@ class Library : public QObject {
   Q_PROPERTY(QString error READ error NOTIFY statusChanged)
   // Bumped whenever a star changes; bindings that call isStarred() read it to re-run.
   Q_PROPERTY(int starRevision READ starRevision NOTIFY starsChanged)
-  // Album artists, in index order: id, name, albumCount, index ("A", "カ", "#"...),
-  // coverArt (their picture, or "").
+  // The artists, in reading order: id, name, albumCount, songCount, index ("A", "カ",
+  // "#"..., or "" on eos) and coverArt (their picture, or ""). An eos server lists
+  // everybody credited on anything; other servers the album artists only.
   Q_PROPERTY(QVariantList artists READ artists NOTIFY artistsChanged)
   // The user's playlists: id, name, songCount, duration, owner.
   Q_PROPERTY(QVariantList playlists READ playlists NOTIFY playlistsChanged)
@@ -67,7 +68,9 @@ class Library : public QObject {
 
   // Answers with starredLoaded: albums and songs.
   Q_INVOKABLE void loadStarred();
-  // Answers with artistLoaded: id, name, albums, coverArt.
+  // Answers with artistLoaded: id, name, albums, coverArt and, on an eos server, songs:
+  // every song that credits the artist, once, its `work` naming what they did on it
+  // ("Artist · Composer", "Arranger"...; the list's section).
   Q_INVOKABLE void loadArtist(const QString& id);
   Q_INVOKABLE void refreshArtists();
 
