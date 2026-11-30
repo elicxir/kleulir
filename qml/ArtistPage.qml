@@ -3,14 +3,31 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Kleulir
 
-// One artist: the albums that are theirs, then the songs that credit them, headed by
-// what they did ("Artist", "Composer", ...). An artist with no album of their own (a
-// composer, a guest) has only the songs. Servers other than eos give the albums alone.
+// One artist: the albums that are theirs, a few of their tracks picked at random, then
+// the tracks that credit them, headed by what they did ("Artist", "Composer", ...). An
+// artist with no album of their own (a composer, a guest) has only the tracks. Servers
+// other than eos give the albums alone.
 Item {
     id: root
     property var artist            // { id, name } at least; the list adds counts and coverArt
     property var albums: []
     property var songs: []
+    // A few of the tracks at random, picked again on request. Shown only when there are
+    // more tracks than that, or they would be the whole list again.
+    readonly property int pickCount: 8
+    property var picks: []
+    readonly property var uniqueSongs: {
+        const seen = new Set()
+        return songs.filter(t => !seen.has(t.id) && seen.add(t.id))
+    }
+    function repick() {
+        const pool = uniqueSongs.slice()
+        for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1))
+            const t = pool[i]; pool[i] = pool[j]; pool[j] = t
+        }
+        picks = pool.length > pickCount ? pool.slice(0, pickCount) : []
+    }
     property bool loaded: false
     property string error: ""
     // The name as the page was opened with, or once loaded the server's (a link may
@@ -38,9 +55,14 @@ Item {
                 root.name = data.name
             if (data.coverArt)
                 root.art = data.coverArt
+            root.repick()
             root.loaded = true
         }
     }
+
+    // Held here, not in the list's header: a popup inside a ListView lands in its
+    // scrolling content.
+    property TrackMenu picksMenu: TrackMenu {}
 
     TrackList {
         id: list
@@ -146,6 +168,34 @@ Item {
                 }
 
                 RowLayout {
+                    visible: root.picks.length > 0
+                    Layout.topMargin: 6
+                    spacing: 12
+                    Heading {
+                        text: "Picks"
+                    }
+                    IconButton {
+                        text: "Play"
+                        labelSize: Theme.fontSmall
+                        implicitHeight: 26
+                        onClicked: Player.playTracks(root.picks, null, 0)
+                    }
+                    IconButton {
+                        glyph: "shuffle"
+                        tip: "Pick again"
+                        implicitHeight: 26
+                        onClicked: root.repick()
+                    }
+                }
+                TrackPicks {
+                    visible: root.picks.length > 0
+                    Layout.fillWidth: true
+                    tracks: root.picks
+                    menu: root.picksMenu
+                }
+
+                RowLayout {
+                    Layout.topMargin: root.picks.length > 0 ? 6 : 0
                     visible: root.songs.length > 0
                     spacing: 12
                     Heading {
