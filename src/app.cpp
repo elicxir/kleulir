@@ -5,10 +5,12 @@
 #include <QFont>
 #include <QFontDatabase>
 #include <QClipboard>
+#include <QDateTime>
 #include <QGuiApplication>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QPointer>
+#include <QImage>
 #include <QDir>
 #include <QFile>
 #include <QProcess>
@@ -215,6 +217,26 @@ void App::setStartWithWindows(bool on) {
 }
 
 void App::copyText(const QString& text) const { QGuiApplication::clipboard()->setText(text); }
+
+QString App::saveScreenshot(QQuickWindow* window) const {
+  if (!window) return {};
+  const QImage image = window->grabWindow();
+  if (image.isNull()) return {};
+  const QString name = "kleulir-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss");
+  // Pictures first. Windows' controlled folder access keeps programs it does not know
+  // out of it, so failing that, kleulir's own data folder.
+  const QString folders[] = {
+      QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) + "/kleulir",
+      QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/screenshots",
+  };
+  for (const QString& folder : folders) {
+    if (!QDir().mkpath(folder)) continue;
+    QString path = folder + "/" + name + ".png";
+    for (int n = 2; QFile::exists(path); ++n) path = folder + "/" + name + "-" + QString::number(n) + ".png";
+    if (image.save(path)) return QDir::toNativeSeparators(path);
+  }
+  return {};
+}
 
 void App::restart() {
   QProcess::startDetached(QCoreApplication::applicationFilePath(), {});

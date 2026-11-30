@@ -6,6 +6,7 @@
 #pragma once
 
 #include <QObject>
+#include <QQuickWindow>
 #include <QString>
 #include <QStringList>
 #include <QtQml/qqmlregistration.h>
@@ -72,6 +73,10 @@ class App : public QObject {
   Q_INVOKABLE void restart();
   // Puts `text` on the clipboard.
   Q_INVOKABLE void copyText(const QString& text) const;
+  // Saves what `window` shows (no frame) as a PNG named by the date and time, in
+  // Pictures\kleulir or, when Windows keeps kleulir out of Pictures, in kleulir's
+  // data folder. Returns the file's path, or "" when it could not be saved.
+  Q_INVOKABLE QString saveScreenshot(QQuickWindow* window) const;
 
   // Small state files under %LOCALAPPDATA% (the play queue). `name` is a plain
   // word; the text is whatever the caller wants back.
