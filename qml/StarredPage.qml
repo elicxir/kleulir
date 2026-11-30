@@ -34,7 +34,7 @@ Item {
     Text {
         anchors.centerIn: parent
         visible: root.empty
-        text: root.loaded ? "Nothing starred yet. Use the heart on a song or an album." : "Loading…"
+        text: root.loaded ? "Nothing starred yet. Use the heart on a track or an album." : "Loading…"
         color: Theme.textFaint
         font.pixelSize: 14
     }
@@ -72,7 +72,7 @@ Item {
                     }
                     Text {
                         visible: !root.empty
-                        text: root.songs.length + " songs · " + root.albums.length + " albums"
+                        text: root.songs.length + " tracks · " + root.albums.length + " albums"
                         color: Theme.textFaint
                         font.pixelSize: Theme.fontBody
                         Layout.alignment: Qt.AlignBaseline
@@ -97,7 +97,7 @@ Item {
                     visible: root.songs.length > 0
                     spacing: 12
                     Text {
-                        text: "Songs"
+                        text: "Tracks"
                         color: Theme.text
                         font.pixelSize: 15
                         font.weight: Font.DemiBold

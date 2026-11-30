@@ -9,7 +9,7 @@ GridView {
     property var albums: []
 
     // The list has no tracks; fetch the album, then act on it.
-    // mode: "play" | "next" | "queue"
+    // mode: "play" | "next" | "queue" | "shuffled"
     property var pending: null
     function act(album, mode) {
         pending = { id: album.id, mode: mode }
@@ -26,6 +26,8 @@ GridView {
                 Player.playAlbum(album, 0)
             else if (mode === "next")
                 Player.playNextMany(album.tracks, album)
+            else if (mode === "shuffled")
+                Player.enqueueShuffled(album.tracks, album)
             else
                 Player.enqueueMany(album.tracks, album)
         }
@@ -49,6 +51,10 @@ GridView {
         PopupMenuItem {
             text: "Add to queue"
             onTriggered: grid.act(albumMenu.album, "queue")
+        }
+        PopupMenuItem {
+            text: "Add shuffled to queue"
+            onTriggered: grid.act(albumMenu.album, "shuffled")
         }
         MenuDivider {}
         PopupMenuItem {
@@ -83,10 +89,13 @@ GridView {
         height: grid.cellHeight
 
         readonly property int side: width - 20
+        // The artist's name takes its own hover and click, over the cell's.
+        readonly property bool hot: area.containsMouse || artistLink.hovered
 
         Column {
             width: cell.side
             spacing: 4
+            z: 1
 
             Item {
                 width: cell.side
@@ -96,7 +105,7 @@ GridView {
                     anchors.fill: parent
                     title: cell.modelData.title
                     art: cell.modelData.coverArt
-                    shadow: area.containsMouse
+                    shadow: cell.hot
                 }
 
                 Rectangle {
@@ -125,7 +134,7 @@ GridView {
                     height: 40
                     radius: 20
                     color: Theme.text
-                    opacity: area.containsMouse ? 1 : 0
+                    opacity: cell.hot ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: 100 } }
                     Icon {
                         anchors.centerIn: parent
@@ -146,12 +155,23 @@ GridView {
                 font.weight: Font.Medium
                 elide: Text.ElideRight
             }
-            Text {
+            Row {
                 width: parent.width
-                text: cell.modelData.year > 0 ? cell.modelData.artist + " · " + cell.modelData.year : cell.modelData.artist
-                color: Theme.textDim
-                font.pixelSize: Theme.fontSmall
-                elide: Text.ElideRight
+                LinkText {
+                    id: artistLink
+                    width: Math.min(implicitWidth, parent.width - (year.visible ? year.width : 0))
+                    text: cell.modelData.artist
+                    linked: !!cell.modelData.artistId
+                    font.pixelSize: Theme.fontSmall
+                    onClicked: Nav.openArtist(cell.modelData.artistId, cell.modelData.artist)
+                }
+                Text {
+                    id: year
+                    visible: cell.modelData.year > 0
+                    text: " · " + cell.modelData.year
+                    color: Theme.textDim
+                    font.pixelSize: Theme.fontSmall
+                }
             }
         }
 

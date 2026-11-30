@@ -172,13 +172,15 @@ Rectangle {
                 required property int index
                 required property string title
                 required property string artist
+                required property string artistId
+                required property string artistName
                 required property string album
                 required property string coverArt
                 required property real duration
                 readonly property bool isCurrent: index === Player.currentIndex
                 readonly property bool played: index < Player.currentIndex
                 readonly property bool dragged: list.dragFrom === index
-                readonly property bool hot: list.dragFrom < 0 && (rowArea.containsMouse || removeButton.hovered)
+                readonly property bool hot: list.dragFrom < 0 && (rowArea.containsMouse || removeButton.hovered || queueArtist.hovered)
 
                 width: list.width
                 height: list.rowHeight
@@ -244,12 +246,13 @@ Rectangle {
                             font.weight: row.isCurrent ? Font.DemiBold : Font.Normal
                             elide: Text.ElideRight
                         }
-                        Text {
+                        LinkText {
+                            id: queueArtist
                             Layout.fillWidth: true
                             text: row.artist
-                            color: Theme.textDim
+                            linked: row.artistId.length > 0 && list.dragFrom < 0
                             font.pixelSize: Theme.fontSmall
-                            elide: Text.ElideRight
+                            onClicked: Nav.openArtist(row.artistId, row.artistName)
                         }
                     }
                     Text {

@@ -45,7 +45,10 @@ QtObject {
             duration: track.duration,
             album: track.album || (album ? album.title : "") || "",
             albumId: track.albumId || (album ? album.id : "") || "",
-            coverArt: track.coverArt || (album ? album.coverArt : "") || "",
+            // Played from an album (a virtual one has its own cover): that album's
+            // cover, unless the setting asks for the track's own.
+            coverArt: (album && App.queueCover === "played" ? album.coverArt : "")
+                      || track.coverArt || (album ? album.coverArt : "") || "",
             gain: track.gain || 0
         }
     }
@@ -268,6 +271,18 @@ QtObject {
             start()
     }
 
+    // Appends the tracks in a random order (the queue's shuffle setting aside).
+    function enqueueShuffled(tracks, album) {
+        const list = tracks.slice()
+        for (let i = list.length - 1; i > 0; --i) {
+            const j = Math.floor(Math.random() * (i + 1))
+            const swap = list[i]
+            list[i] = list[j]
+            list[j] = swap
+        }
+        enqueueMany(list, album)
+    }
+
     // Inserts right after the current track, in the given order.
     function playNextMany(tracks, album) {
         const added = tracks.map(t => entryFor(t, album))
@@ -387,7 +402,7 @@ QtObject {
             // Track ids only mean something to the server they came from.
             const here = state && (!state.server || state.server === Session.serverUrl)
             if (here && state.entries && state.entries.length > 0) {
-                setEntries(state.entries)
+                setEntries(state.entries.map(copyOf))   // an older save may lack some fields
                 nextUid = state.entries.reduce((top, e) => Math.max(top, e.uid || 0), 0) + 1
                 currentIndex = Math.max(0, Math.min(state.index, state.entries.length - 1))
                 position = state.position || 0

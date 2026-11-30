@@ -27,6 +27,10 @@ class App : public QObject {
   // Song lists: the most room the artist column takes, in pixels (the artist-and-album
   // column of search results takes 1.75 times that). The title gets the rest.
   Q_PROPERTY(int artistColumnWidth READ artistColumnWidth WRITE setArtistColumnWidth NOTIFY changed)
+  // The cover a queued track shows (queue, player bar, Windows media overlay):
+  // "played", the album it was played from (a virtual album's own cover), or "own",
+  // the album the file belongs to.
+  Q_PROPERTY(QString queueCover READ queueCover WRITE setQueueCover NOTIFY changed)
   Q_PROPERTY(bool closeToTray READ closeToTray WRITE setCloseToTray NOTIFY changed)
   // Start with the window hidden (only with closeToTray).
   // Start with Windows, hidden in the tray (an entry under the user's Run key that
@@ -59,6 +63,8 @@ class App : public QObject {
   int systemWheelLines() const;
   int artistColumnWidth() const;
   void setArtistColumnWidth(int pixels);
+  QString queueCover() const;
+  void setQueueCover(const QString& source);
   bool closeToTray() const;
   void setCloseToTray(bool on);
   bool startWithWindows() const;

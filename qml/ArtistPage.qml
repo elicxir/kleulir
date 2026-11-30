@@ -100,7 +100,7 @@ Item {
                                 if (root.albums.length > 0 || root.songs.length === 0)
                                     parts.push(root.albums.length + (root.albums.length === 1 ? " album" : " albums"))
                                 if (root.songs.length > 0)
-                                    parts.push(root.songs.length + (root.songs.length === 1 ? " song" : " songs"))
+                                    parts.push(root.songs.length + (root.songs.length === 1 ? " track" : " tracks"))
                                 return parts.join(" · ")
                             }
                             color: Theme.textDim
@@ -152,7 +152,7 @@ Item {
                     visible: root.songs.length > 0
                     spacing: 12
                     Text {
-                        text: "Songs"
+                        text: "Tracks"
                         color: Theme.text
                         font.pixelSize: 15
                         font.weight: Font.DemiBold

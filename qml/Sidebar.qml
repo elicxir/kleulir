@@ -28,7 +28,8 @@ Rectangle {
         { key: "works", label: "Works" },
         { key: "compositions", label: "Compositions" }
     ] : []).concat([
-        { section: "YOU" },
+        // Headed by the account they belong to, as written (not upper-cased).
+        { section: Session.username.length > 0 ? Session.username : "YOU" },
         { key: "starred", label: "Starred" },
         { key: "playlists", label: "Playlists" }
     ])
@@ -125,6 +126,9 @@ Rectangle {
                     id: sectionHeader
                     Text {
                         text: slot.modelData.section
+                        width: slot.width
+                        elide: Text.ElideRight
+                        rightPadding: 12
                         color: Theme.textFaint
                         font.pixelSize: 11
                         font.weight: Font.DemiBold

@@ -38,6 +38,12 @@ PopupMenu {
         text: "Add to queue"
         onTriggered: Player.enqueueMany(root.tracks, root.album)
     }
+    PopupMenuItem {
+        // One song has no order to shuffle.
+        visible: root.picked > 1
+        text: "Add shuffled to queue"
+        onTriggered: Player.enqueueShuffled(root.tracks, root.album)
+    }
     MenuDivider {}
     PopupMenu {
         id: playlistMenu

@@ -71,7 +71,7 @@ Item {
                     }
                     Text {
                         text: !root.loaded ? "Loading…"
-                              : [root.detail, root.songs.length + " songs", root.albums.length + " albums"]
+                              : [root.detail, root.songs.length + " tracks", root.albums.length + " albums"]
                                     .filter(x => x !== "").join(" · ")
                         color: Theme.textDim
                         font.pixelSize: Theme.fontBody
@@ -96,7 +96,7 @@ Item {
                     visible: root.songs.length > 0
                     spacing: 12
                     Text {
-                        text: "Songs"
+                        text: "Tracks"
                         color: Theme.text
                         font.pixelSize: 15
                         font.weight: Font.DemiBold

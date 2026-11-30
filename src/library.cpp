@@ -1093,7 +1093,7 @@ QVariantList songSections(const Song& s, const QVariantMap& albumNav, const QVar
     const int m = s.duration / 60, sec = s.duration % 60;
     addRow(rows, QStringLiteral("Length"), QStringLiteral("%1:%2").arg(m).arg(sec, 2, 10, QLatin1Char('0')));
   }
-  addSection(sections, QStringLiteral("Song"), rows);
+  addSection(sections, QStringLiteral("Track"), rows);
 
   // People by what they did, in the order the server gives them.
   rows.clear();

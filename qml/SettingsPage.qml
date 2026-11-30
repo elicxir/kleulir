@@ -151,9 +151,32 @@ Flickable {
                     onPicked: key => App.artistColumnWidth = Number(key)
                 }
                 Text {
-                    text: "In song lists; the title takes the rest. Narrow windows give it less."
+                    text: "In track lists; the title takes the rest. Narrow windows give it less."
                     color: Theme.textFaint
                     font.pixelSize: Theme.fontSmall
+                }
+            }
+
+            RowLayout {
+                spacing: Theme.gap
+                Layout.topMargin: 6
+
+                Text {
+                    text: "Queue covers"
+                    color: Theme.textDim
+                    font.pixelSize: Theme.fontBody
+                }
+                Segmented {
+                    options: [{ key: "played", label: "Album played from" }, { key: "own", label: "Track's own album" }]
+                    current: App.queueCover
+                    onPicked: key => App.queueCover = key
+                }
+                Text {
+                    text: "A track queued from a virtual album shows that album's cover, or the one its file belongs to. Applies to tracks queued from now on."
+                    color: Theme.textFaint
+                    font.pixelSize: Theme.fontSmall
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
                 }
             }
 

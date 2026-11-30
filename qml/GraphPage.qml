@@ -266,7 +266,7 @@ Item {
         return Theme.hover
     }
     function typeName(type) {
-        return { song: "Song", composition: "Composition", title: "Work", artist: "Person", album: "Album" }[type] || type
+        return { song: "Track", composition: "Composition", title: "Work", artist: "Person", album: "Album" }[type] || type
     }
 
     // ---- view ----------------------------------------------------------------------
@@ -467,7 +467,7 @@ Item {
                     text: root.loading ? "Loading…"
                         : Object.keys(root.expanding).length > 0 ? "Adding…"
                         : root.error ? root.error
-                        : root.nodes.length <= 1 ? (root.mode === "similar" ? "No similar songs are known for this one yet."
+                        : root.nodes.length <= 1 ? (root.mode === "similar" ? "No similar tracks are known for this one yet."
                                                                             : "Nothing is linked to this yet.")
                         : root.truncated ? root.nodes.length + " items, the nearest ones; expand one to see further."
                         : root.nodes.length + " items"

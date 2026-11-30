@@ -68,7 +68,7 @@ Item {
             visible: Library.playlists.length === 0
             Layout.fillWidth: true
             Layout.fillHeight: true
-            text: "No playlists yet. Create one here, or right-click a song and choose Add to playlist."
+            text: "No playlists yet. Create one here, or right-click a track and choose Add to playlist."
             color: Theme.textFaint
             font.pixelSize: 14
             horizontalAlignment: Text.AlignHCenter
