@@ -31,6 +31,9 @@ class App : public QObject {
   // "played", the album it was played from (a virtual album's own cover), or "own",
   // the album the file belongs to.
   Q_PROPERTY(QString queueCover READ queueCover WRITE setQueueCover NOTIFY changed)
+  // Where F12 saves its pictures, as a native path; "" is Pictures\kleulir. Takes a
+  // path or a file: URL (what a folder dialog gives).
+  Q_PROPERTY(QString screenshotFolder READ screenshotFolder WRITE setScreenshotFolder NOTIFY changed)
   // Closing the window hides it to the tray instead of quitting.
   Q_PROPERTY(bool closeToTray READ closeToTray WRITE setCloseToTray NOTIFY changed)
   // Start with Windows, hidden in the tray (an entry under the user's Run key that
@@ -65,6 +68,8 @@ class App : public QObject {
   void setArtistColumnWidth(int pixels);
   QString queueCover() const;
   void setQueueCover(const QString& source);
+  QString screenshotFolder() const;
+  void setScreenshotFolder(const QString& folder);
   bool closeToTray() const;
   void setCloseToTray(bool on);
   bool startWithWindows() const;
@@ -74,8 +79,9 @@ class App : public QObject {
   // Puts `text` on the clipboard.
   Q_INVOKABLE void copyText(const QString& text) const;
   // Saves what `window` shows (no frame) as a PNG named by the date and time, in
-  // Pictures\kleulir or, when Windows keeps kleulir out of Pictures, in kleulir's
-  // data folder. Returns the file's path, or "" when it could not be saved.
+  // screenshotFolder. When that cannot be written (Windows' controlled folder access
+  // keeps unknown programs out of Pictures), in Pictures\kleulir, and failing that in
+  // kleulir's data folder. Returns the file's path, or "" when it could not be saved.
   Q_INVOKABLE QString saveScreenshot(QQuickWindow* window) const;
 
   // Small state files under %LOCALAPPDATA% (the play queue). `name` is a plain

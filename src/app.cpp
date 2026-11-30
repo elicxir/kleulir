@@ -18,6 +18,7 @@
 #include <QStandardPaths>
 #include <QStyleHints>
 #include <QSettings>
+#include <QUrl>
 
 #include <cmath>
 
@@ -178,6 +179,19 @@ void App::setQueueCover(const QString& source) {
   emit changed();
 }
 
+QString App::screenshotFolder() const { return settings().value("screenshots/folder").toString(); }
+
+void App::setScreenshotFolder(const QString& folder) {
+  QString path = folder.startsWith("file:") ? QUrl(folder).toLocalFile() : folder;
+  if (!path.isEmpty()) path = QDir::toNativeSeparators(QDir::cleanPath(path));
+  if (path == screenshotFolder()) return;
+  if (path.isEmpty())
+    settings().remove("screenshots/folder");
+  else
+    settings().setValue("screenshots/folder", path);
+  emit changed();
+}
+
 bool App::closeToTray() const { return settings().value("tray/closeToTray", false).toBool(); }
 
 void App::setCloseToTray(bool on) {
@@ -223,12 +237,13 @@ QString App::saveScreenshot(QQuickWindow* window) const {
   const QImage image = window->grabWindow();
   if (image.isNull()) return {};
   const QString name = "kleulir-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss");
-  // Pictures first. Windows' controlled folder access keeps programs it does not know
-  // out of it, so failing that, kleulir's own data folder.
-  const QString folders[] = {
-      QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) + "/kleulir",
-      QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/screenshots",
-  };
+  // The chosen folder, else Pictures. Windows' controlled folder access keeps programs
+  // it does not know out of Pictures (and others), so failing those, kleulir's own
+  // data folder.
+  QStringList folders;
+  if (!screenshotFolder().isEmpty()) folders << QDir::fromNativeSeparators(screenshotFolder());
+  folders << QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) + "/kleulir"
+          << QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/screenshots";
   for (const QString& folder : folders) {
     if (!QDir().mkpath(folder)) continue;
     QString path = folder + "/" + name + ".png";
