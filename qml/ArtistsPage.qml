@@ -136,7 +136,7 @@ Item {
                             text: cell.modelData.albumCount > 0
                                   ? cell.modelData.albumCount + (cell.modelData.albumCount === 1 ? " album" : " albums")
                                   : cell.modelData.songCount > 0
-                                    ? cell.modelData.songCount + (cell.modelData.songCount === 1 ? " song" : " songs")
+                                    ? cell.modelData.songCount + (cell.modelData.songCount === 1 ? " track" : " tracks")
                                     : ""
                             color: Theme.textFaint
                             font.pixelSize: Theme.fontSmall

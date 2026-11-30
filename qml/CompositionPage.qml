@@ -88,7 +88,9 @@ Item {
                     }
                     CopyText {
                         Layout.fillWidth: true
-                        text: root.song ? root.song.title : root.composition ? root.composition.name : ""
+                        // A link that knew only the id: the title from the loaded list.
+                        text: root.song ? root.song.title || (root.songs.find(t => t.id === root.song.id) || {}).title || ""
+                                        : root.composition ? root.composition.name : ""
                         font.pixelSize: 32
                         font.weight: Font.Bold
                     }
@@ -154,8 +156,8 @@ Item {
                     visible: root.loaded && root.songs.length <= (root.song ? 1 : 0)
                     Layout.topMargin: 24
                     text: root.song && root.compositionId.length === 0
-                          ? "This song is not linked to a composition yet, so no other variations are known."
-                          : root.song ? "No other variations of this song in the library."
+                          ? "This track is not linked to a composition yet, so no other variations are known."
+                          : root.song ? "No other variations of this track in the library."
                                       : "No recordings."
                     color: Theme.textFaint
                     font.pixelSize: 14

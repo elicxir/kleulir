@@ -143,6 +143,11 @@ Item {
                         onClicked: Player.enqueueMany(root.tracks, null)
                     }
                     IconButton {
+                        text: "Add shuffled"
+                        enabled: root.tracks.length > 1
+                        onClicked: Player.enqueueShuffled(root.tracks, null)
+                    }
+                    IconButton {
                         text: root.renaming ? "Cancel" : "Rename"
                         onClicked: {
                             root.renaming = !root.renaming

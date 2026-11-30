@@ -88,7 +88,7 @@ Item {
                     Layout.alignment: Qt.AlignVCenter
                     spacing: 4
                     Text {
-                        text: "SONG"
+                        text: "TRACK"
                         color: Theme.textDim
                         font.pixelSize: 11
                         font.weight: Font.DemiBold
@@ -100,18 +100,47 @@ Item {
                         font.pixelSize: 32
                         font.weight: Font.Bold
                     }
-                    CopyText {
+                    // Artist · album · length; the artist and the album open their pages.
+                    RowLayout {
                         Layout.fillWidth: true
-                        text: {
-                            if (!root.loaded)
-                                return "Loading…"
-                            const parts = [root.info.artist || "", root.info.album || ""]
-                            if (root.info.duration > 0)
-                                parts.push(Theme.time(root.info.duration))
-                            return parts.filter(x => x !== "").join(" · ")
+                        spacing: 0
+                        Text {
+                            visible: !root.loaded
+                            text: "Loading…"
+                            color: Theme.textDim
+                            font.pixelSize: Theme.fontBody
                         }
-                        color: Theme.textDim
-                        font.pixelSize: Theme.fontBody
+                        LinkText {
+                            id: songArtist
+                            Layout.maximumWidth: parent.width * 0.45
+                            visible: root.loaded && text.length > 0
+                            text: root.info.artist || ""
+                            linked: !!root.track && !!root.track.artistId
+                            font.pixelSize: Theme.fontBody
+                            onClicked: Nav.openArtist(root.track.artistId, root.track.artistName)
+                        }
+                        Text {
+                            visible: songArtist.visible && songAlbum.visible
+                            text: " · "
+                            color: Theme.textDim
+                            font.pixelSize: Theme.fontBody
+                        }
+                        LinkText {
+                            id: songAlbum
+                            Layout.maximumWidth: parent.width * 0.45
+                            visible: root.loaded && text.length > 0
+                            text: root.info.album || ""
+                            linked: !!root.info.albumId
+                            font.pixelSize: Theme.fontBody
+                            onClicked: Nav.openAlbumId(root.info.albumId, root.info.album)
+                        }
+                        Text {
+                            visible: root.loaded && root.info.duration > 0
+                            text: (songArtist.visible || songAlbum.visible ? " · " : "") + Theme.time(root.info.duration || 0)
+                            color: Theme.textDim
+                            font.pixelSize: Theme.fontBody
+                        }
+                        Item { Layout.fillWidth: true }
                     }
 
                     Flow {

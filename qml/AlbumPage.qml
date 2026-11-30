@@ -111,17 +111,37 @@ Item {
                         font.pixelSize: 32
                         font.weight: Font.Bold
                     }
-                    CopyText {
+                    // The artist opens their page; the rest can be copied.
+                    RowLayout {
                         Layout.fillWidth: true
-                        text: root.album
-                              ? [root.album.artist, root.album.year > 0 ? root.album.year : "",
-                                 root.loadError.length > 0 ? root.loadError
-                                 : root.album.tracks ? root.tracks.length + " tracks" : "Loading…",
-                                 root.album.tracks ? Theme.time(root.totalSeconds) : ""]
-                                .filter(part => String(part).length > 0).join(" · ")
-                              : ""
-                        color: Theme.textDim
-                        font.pixelSize: Theme.fontBody
+                        spacing: 0
+                        LinkText {
+                            id: albumArtist
+                            Layout.alignment: Qt.AlignTop
+                            Layout.maximumWidth: parent.width * 0.6
+                            visible: text.length > 0
+                            text: root.album ? root.album.artist || "" : ""
+                            linked: !!root.album && !!root.album.artistId
+                            font.pixelSize: Theme.fontBody
+                            onClicked: Nav.openArtist(root.album.artistId, root.album.artist)
+                        }
+                        CopyText {
+                            readonly property string rest: root.album
+                                  ? [root.album.year > 0 ? root.album.year : "",
+                                     root.loadError.length > 0 ? root.loadError
+                                     : root.album.tracks ? root.tracks.length + " tracks" : "Loading…",
+                                     root.album.tracks ? Theme.time(root.totalSeconds) : ""]
+                                    .filter(part => String(part).length > 0).join(" · ")
+                                  : ""
+                            // The space left over, not its own width: it wraps, so asking
+                            // its width would make the row lay itself out again and again.
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 0
+                            Layout.alignment: Qt.AlignTop
+                            text: (albumArtist.visible && rest.length > 0 ? " · " : "") + rest
+                            color: Theme.textDim
+                            font.pixelSize: Theme.fontBody
+                        }
                     }
                     RowLayout {
                         spacing: Theme.gap
@@ -178,6 +198,38 @@ Item {
                                 font.pixelSize: Theme.fontBody
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+                        AbstractButton {
+                            id: shuffledButton
+                            implicitHeight: 36
+                            implicitWidth: shuffledRow.implicitWidth + 32
+                            hoverEnabled: true
+                            enabled: root.tracks.length > 1
+                            Accessible.name: "Add shuffled to queue"
+                            onClicked: Player.enqueueShuffled(root.tracks, root.album)
+                            background: Rectangle {
+                                color: shuffledButton.hovered ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+                                border.color: Qt.rgba(1, 1, 1, 0.28)
+                            }
+                            contentItem: Item {
+                                Row {
+                                    id: shuffledRow
+                                    anchors.centerIn: parent
+                                    spacing: 6
+                                    Icon {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        name: "shuffle"
+                                        size: 16
+                                        color: Theme.text
+                                    }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "Add shuffled"
+                                        color: Theme.text
+                                        font.pixelSize: Theme.fontBody
+                                    }
+                                }
                             }
                         }
                         IconButton {

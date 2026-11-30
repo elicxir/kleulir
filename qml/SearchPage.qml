@@ -114,12 +114,13 @@ Item {
                     Column {
                         width: parent.width
                         spacing: 4
+                        z: 1    // the artist's name takes its own click, over the card's
                         Cover {
                             width: 140
                             height: 140
                             title: card.modelData.title
                             art: card.modelData.coverArt
-                            shadow: cardArea.containsMouse
+                            shadow: cardArea.containsMouse || artistLink.hovered
                         }
                         Text {
                             width: parent.width
@@ -130,12 +131,13 @@ Item {
                             font.weight: Font.Medium
                             elide: Text.ElideRight
                         }
-                        Text {
+                        LinkText {
+                            id: artistLink
                             width: parent.width
                             text: card.modelData.artist
-                            color: Theme.textDim
+                            linked: !!card.modelData.artistId
                             font.pixelSize: Theme.fontSmall
-                            elide: Text.ElideRight
+                            onClicked: Nav.openArtist(card.modelData.artistId, card.modelData.artist)
                         }
                     }
                     MouseArea {
@@ -151,7 +153,7 @@ Item {
             Text {
                 visible: root.songs.length > 0
                 topPadding: 4
-                text: "Songs"
+                text: "Tracks"
                 color: Theme.text
                 font.pixelSize: 15
                 font.weight: Font.DemiBold

@@ -86,6 +86,7 @@ qt_add_qml_module(kleulir
     qml/GraphPage.qml
     qml/SongPage.qml
     qml/CopyText.qml
+    qml/LinkText.qml
 )
 
 target_include_directories(kleulir PRIVATE src)

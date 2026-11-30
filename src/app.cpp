@@ -165,6 +165,17 @@ void App::setArtistColumnWidth(int pixels) {
   emit changed();
 }
 
+QString App::queueCover() const {
+  const QString source = settings().value("queue/cover", "played").toString();
+  return source == "own" ? source : QStringLiteral("played");
+}
+
+void App::setQueueCover(const QString& source) {
+  if (source == queueCover() || (source != "own" && source != "played")) return;
+  settings().setValue("queue/cover", source);
+  emit changed();
+}
+
 bool App::closeToTray() const { return settings().value("tray/closeToTray", false).toBool(); }
 
 void App::setCloseToTray(bool on) {
@@ -231,6 +242,9 @@ QString App::readState(const QString& name) const {
 }
 
 void App::writeState(const QString& name, const QString& text) const {
+  // A screenshot run is a test: it shows the saved state but must not change it
+  // (a --demo-play run would otherwise replace the everyday queue).
+  if (qEnvironmentVariableIsSet("KLEULIR_SCREENSHOT")) return;
   QSaveFile file(statePath(name));
   if (!file.open(QIODevice::WriteOnly)) return;
   file.write(text.toUtf8());

@@ -21,6 +21,9 @@ ListView {
     // the list, so that a narrow window leaves the room to the titles.
     readonly property real artistWidth: showAlbum ? Math.min(App.artistColumnWidth * 1.75, width * 0.26)
                                                   : Math.min(App.artistColumnWidth, width * 0.15)
+    // The VAR column is there when some song has other recordings, the same width on
+    // every row, so the columns after it line up whatever the titles are.
+    readonly property bool variationsColumn: showVariations && tracks.some(t => (t.variations || 0) > 0)
 
     clip: true
     bottomMargin: Theme.pad
@@ -176,7 +179,7 @@ ListView {
         readonly property var track: index < list.tracks.length ? list.tracks[index] : null
         readonly property bool isCurrent: Player.current !== null && Player.current.trackId === trackId
         readonly property bool isSelected: list.isSelected(index)
-        readonly property bool hot: rowArea.containsMouse || starButton.hovered || moreButton.hovered || variationsArea.containsMouse
+        readonly property bool hot: rowArea.containsMouse || starButton.hovered || moreButton.hovered || variationsArea.containsMouse || badgeArea.containsMouse
                                     || artistArea.containsMouse || albumArea.containsMouse
         readonly property bool starred: {
             Library.starRevision
@@ -232,71 +235,119 @@ ListView {
                     color: Theme.accent
                 }
             }
-            Text {
+            // The title and its tags take what the fixed columns leave: a long title
+            // elides here rather than pushing the columns to its right.
+            RowLayout {
+                id: titleCell
                 Layout.fillWidth: true
-                text: row.title
-                color: row.isCurrent ? Theme.accent : Theme.text
-                font.pixelSize: 14
-                elide: Text.ElideRight
-            }
-            Rectangle {
-                visible: row.badge.length > 0
-                implicitWidth: badgeLabel.implicitWidth + 12
-                implicitHeight: 18
-                color: Theme.raised
+                Layout.preferredWidth: 0
+                Layout.minimumWidth: 0
+                spacing: 10
                 Text {
-                    id: badgeLabel
-                    anchors.centerIn: parent
-                    text: row.badge
-                    color: Theme.textDim
-                    font.pixelSize: 10
+                    id: titleText
+                    Layout.fillWidth: true
+                    // As wide as the whole title and no wider, so the tags follow it.
+                    // Measured apart: an elided Text reports its shortened width.
+                    Layout.maximumWidth: Math.ceil(titleMetrics.advanceWidth) + 1
+                    Layout.minimumWidth: Math.min(titleMetrics.advanceWidth, titleCell.width * 0.3)
+                    TextMetrics {
+                        id: titleMetrics
+                        font: titleText.font
+                        text: row.title
+                    }
+                    text: row.title
+                    color: row.isCurrent ? Theme.accent : Theme.text
+                    font.pixelSize: 14
+                    elide: Text.ElideRight
                 }
+                // The arrangement or work: a long one is cut short (whole on hover), so
+                // the title keeps most of the room.
+                Rectangle {
+                    visible: row.badge.length > 0
+                    Layout.preferredWidth: badgeLabel.implicitWidth + 12
+                    Layout.maximumWidth: Math.max(48, titleCell.width * 0.4)
+                    Layout.minimumWidth: Math.min(48, badgeLabel.implicitWidth + 12)
+                    implicitHeight: 18
+                    color: Theme.raised
+                    Text {
+                        id: badgeLabel
+                        anchors.fill: parent
+                        anchors.leftMargin: 6
+                        anchors.rightMargin: 6
+                        verticalAlignment: Text.AlignVCenter
+                        text: row.badge
+                        color: Theme.textDim
+                        font.pixelSize: 10
+                        elide: Text.ElideRight
+                    }
+                    MouseArea {
+                        id: badgeArea
+                        anchors.fill: parent
+                        enabled: badgeLabel.truncated
+                        hoverEnabled: true
+                        acceptedButtons: Qt.NoButton
+                        ToolTip.visible: containsMouse
+                        ToolTip.delay: 400
+                        ToolTip.text: row.badge
+                    }
+                }
+                Rectangle {
+                    visible: list.markedId.length > 0 && row.trackId === list.markedId
+                    Layout.minimumWidth: implicitWidth
+                    implicitWidth: markedLabel.implicitWidth + 12
+                    implicitHeight: 18
+                    color: "transparent"
+                    border.color: Qt.rgba(1, 1, 1, 0.25)
+                    Text {
+                        id: markedLabel
+                        anchors.centerIn: parent
+                        text: "THIS TRACK"
+                        color: Theme.textDim
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                    }
+                }
+                Item { Layout.fillWidth: true }
             }
             // The song has other recordings (arrangements, performances); a click lists them.
-            Rectangle {
-                visible: list.showVariations && row.variations > 0
-                implicitWidth: variationsLabel.implicitWidth + 12
-                implicitHeight: 18
-                color: variationsArea.containsMouse ? Theme.hover : "transparent"
-                border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.6)
-                Text {
-                    id: variationsLabel
-                    anchors.centerIn: parent
-                    text: "VAR"
-                    color: Theme.accent
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
-                }
-                MouseArea {
-                    id: variationsArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Nav.go({ page: "versions", song: row.track })
-                    ToolTip.visible: containsMouse
-                    ToolTip.delay: 600
-                    ToolTip.text: row.variations === 1 ? "1 other variation" : row.variations + " other variations"
-                }
-            }
-            Rectangle {
-                visible: list.markedId.length > 0 && row.trackId === list.markedId
-                implicitWidth: markedLabel.implicitWidth + 12
-                implicitHeight: 18
-                color: "transparent"
-                border.color: Qt.rgba(1, 1, 1, 0.25)
-                Text {
-                    id: markedLabel
-                    anchors.centerIn: parent
-                    text: "THIS SONG"
-                    color: Theme.textDim
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
+            Item {
+                visible: list.variationsColumn
+                Layout.preferredWidth: 36
+                Layout.minimumWidth: 36
+                Layout.fillHeight: true
+                Rectangle {
+                    visible: row.variations > 0
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: variationsLabel.implicitWidth + 12
+                    height: 18
+                    color: variationsArea.containsMouse ? Theme.hover : "transparent"
+                    border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.6)
+                    Text {
+                        id: variationsLabel
+                        anchors.centerIn: parent
+                        text: "VAR"
+                        color: Theme.accent
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                    }
+                    MouseArea {
+                        id: variationsArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Nav.go({ page: "versions", song: row.track })
+                        ToolTip.visible: containsMouse
+                        ToolTip.delay: 600
+                        ToolTip.text: row.variations === 1 ? "1 other variation" : row.variations + " other variations"
+                    }
                 }
             }
             // Artist, and on lists across albums the album: each opens its page on a click.
             RowLayout {
                 id: byline
                 Layout.preferredWidth: list.artistWidth
+                Layout.minimumWidth: list.artistWidth
                 Layout.maximumWidth: list.artistWidth
                 spacing: 0
                 readonly property bool withAlbum: list.showAlbum && row.albumTitle.length > 0
@@ -361,6 +412,7 @@ ListView {
             }
             Text {
                 Layout.preferredWidth: 40
+                Layout.minimumWidth: 40
                 text: Theme.time(row.duration)
                 color: Theme.textDim
                 font.pixelSize: Theme.fontBody
