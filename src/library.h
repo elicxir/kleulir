@@ -124,7 +124,9 @@ class Library : public QObject {
  signals:
   void albumsChanged();   // the list itself changed
   void statusChanged();   // loading or error changed
-  // A call to the server failed; `message` is for the user.
+  // Something the user did (a star, a change to a playlist) or a refresh in the
+  // background was refused; `message` is for the user. A load that fails says so in its
+  // own answer instead: the map's `error`, or the `error` beside a list.
   void problem(const QString& message);
   void albumLoaded(const QString& id, const QVariantMap& album);
   void albumFailed(const QString& id, const QString& message);
@@ -139,13 +141,13 @@ class Library : public QObject {
   void playlistChanged(const QString& id);
   void playlistCreated(const QString& id, const QString& name);
   void playlistDeleted(const QString& id);
-  void worksLoaded(const QVariantList& works);
+  void worksLoaded(const QVariantList& works, const QString& error);
   void workLoaded(const QString& id, const QVariantMap& work);
-  void compositionsLoaded(const QVariantList& compositions);
+  void compositionsLoaded(const QVariantList& compositions, const QString& error);
   void compositionLoaded(const QString& id, const QVariantMap& composition);
   void versionsLoaded(const QString& songId, const QVariantMap& versions);
   void songLoaded(const QString& id, const QVariantMap& song);
-  void foldersLoaded(const QVariantList& folders);
+  void foldersLoaded(const QVariantList& folders, const QString& error);
   void folderLoaded(const QString& id, const QVariantMap& folder);
   void graphLoaded(const QString& seed, const QString& mode, const QVariantMap& graph);
 
@@ -156,9 +158,13 @@ class Library : public QObject {
   void reset();
   void deliver(const std::shared_ptr<eos::client::Api>& api, std::function<void()> done);
   void report(const std::exception& e);
-  // Runs `call` once the session is ready (now, if it already is). For loads asked
-  // for while the app is still reconnecting at start-up.
-  void whenReady(std::function<void()> call);
+  // What every load goes through. `work` runs on a worker thread with the session's Api
+  // and its answer goes to `done` on the main thread; when it throws, `done` gets
+  // { error: <text for the user> } instead. The stars of the answer's albums, songs and
+  // tracks are taken in first. While the session is not ready yet (the app is still
+  // reconnecting at start-up) `again`, the call itself, is kept and run once it is.
+  void fetch(std::function<void()> again, std::function<QVariantMap(eos::client::Api&)> work,
+             std::function<void(const QVariantMap&)> done);
   // Takes the `starred` flags of freshly loaded albums or songs into starred_.
   void absorbStars(const QVariantList& items);
 
@@ -168,8 +174,7 @@ class Library : public QObject {
   QHash<QString, QVariantMap> details_;  // albums already fetched this run
   QSet<QString> starred_;
   int starRevision_ = 0;
-  QList<std::function<void()>> deferred_;
-  QStringList waiting_;                  // albums asked for before the session was ready
+  QList<std::function<void()>> deferred_;  // loads asked for before the session was ready
   bool loading_ = false;
   bool fresh_ = false;  // the list came from the server this run, not from the cache
   QString error_;

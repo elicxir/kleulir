@@ -54,7 +54,10 @@ QtObject {
 
     readonly property int fontSmall: 12
     readonly property int fontBody: 13
-    readonly property int fontTitle: 22
+    readonly property int fontKicker: 11    // the line over a page's title
+    readonly property int fontHeading: 15   // a part of a page
+    readonly property int fontTitle: 22     // a list page's title
+    readonly property int fontHeadline: 32  // the title of one album, artist, song...
 
     // "3:07" from seconds
     function time(seconds) {

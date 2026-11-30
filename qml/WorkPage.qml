@@ -11,6 +11,7 @@ Item {
     property var songs: []
     property string detail: ""
     property bool loaded: false
+    property string error: ""
 
     function request() {
         if (work)
@@ -26,6 +27,7 @@ Item {
                 return
             root.albums = data.albums || []
             root.songs = data.songs || []
+            root.error = data.error || ""
             root.detail = [data.kind || "", data.year > 0 ? data.year : ""].filter(x => x !== "").join(" · ")
             root.loaded = true
         }
@@ -56,34 +58,28 @@ Item {
 
                 ColumnLayout {
                     spacing: 4
-                    Text {
+                    Kicker {
                         text: "WORK"
-                        color: Theme.textDim
-                        font.pixelSize: 11
-                        font.weight: Font.DemiBold
-                        font.letterSpacing: 0.6
                     }
                     CopyText {
                         Layout.fillWidth: true
                         text: root.work ? root.work.name : ""
-                        font.pixelSize: 32
+                        font.pixelSize: Theme.fontHeadline
                         font.weight: Font.Bold
                     }
                     Text {
                         text: !root.loaded ? "Loading…"
+                              : root.error.length > 0 ? root.error
                               : [root.detail, root.songs.length + " tracks", root.albums.length + " albums"]
                                     .filter(x => x !== "").join(" · ")
-                        color: Theme.textDim
+                        color: root.error.length > 0 ? Theme.estimated : Theme.textDim
                         font.pixelSize: Theme.fontBody
                     }
                 }
 
-                Text {
+                Heading {
                     visible: root.albums.length > 0
                     text: "Albums"
-                    color: Theme.text
-                    font.pixelSize: 15
-                    font.weight: Font.DemiBold
                 }
                 AlbumRow {
                     visible: root.albums.length > 0
@@ -95,11 +91,8 @@ Item {
                 RowLayout {
                     visible: root.songs.length > 0
                     spacing: 12
-                    Text {
+                    Heading {
                         text: "Tracks"
-                        color: Theme.text
-                        font.pixelSize: 15
-                        font.weight: Font.DemiBold
                     }
                     IconButton {
                         text: "Play all"

@@ -19,6 +19,7 @@ Item {
     property string composers: ""
     property string compositionId: ""
     property bool loaded: false
+    property string error: ""
 
     function request() {
         if (song)
@@ -38,6 +39,7 @@ Item {
             root.name = data.name || root.composition.name
             root.composers = data.composers || ""
             root.songs = data.songs || []
+            root.error = data.error || ""
             root.loaded = true
         }
         function onVersionsLoaded(songId, data) {
@@ -48,6 +50,7 @@ Item {
             root.composers = data.composers || ""
             root.songs = data.songs || []
             root.related = data.compositions || []
+            root.error = data.error || ""
             root.loaded = true
         }
     }
@@ -79,19 +82,15 @@ Item {
 
                 ColumnLayout {
                     spacing: 4
-                    Text {
+                    Kicker {
                         text: root.song ? "ALL VARIATIONS OF" : "COMPOSITION"
-                        color: Theme.textDim
-                        font.pixelSize: 11
-                        font.weight: Font.DemiBold
-                        font.letterSpacing: 0.6
                     }
                     CopyText {
                         Layout.fillWidth: true
                         // A link that knew only the id: the title from the loaded list.
                         text: root.song ? root.song.title || (root.songs.find(t => t.id === root.song.id) || {}).title || ""
                                         : root.composition ? root.composition.name : ""
-                        font.pixelSize: 32
+                        font.pixelSize: Theme.fontHeadline
                         font.weight: Font.Bold
                     }
                     Text {
@@ -100,13 +99,15 @@ Item {
                         text: {
                             if (!root.loaded)
                                 return "Loading…"
+                            if (root.error.length > 0)
+                                return root.error
                             const parts = []
                             if (root.composers.length > 0)
                                 parts.push("Composed by " + root.composers)
                             parts.push(root.songs.length + (root.songs.length === 1 ? " recording" : " recordings"))
                             return parts.join(" · ")
                         }
-                        color: Theme.textDim
+                        color: root.error.length > 0 ? Theme.estimated : Theme.textDim
                         font.pixelSize: Theme.fontBody
                     }
                 }
@@ -153,7 +154,7 @@ Item {
                 }
 
                 Text {
-                    visible: root.loaded && root.songs.length <= (root.song ? 1 : 0)
+                    visible: root.loaded && root.error.length === 0 && root.songs.length <= (root.song ? 1 : 0)
                     Layout.topMargin: 24
                     text: root.song && root.compositionId.length === 0
                           ? "This track is not linked to a composition yet, so no other variations are known."

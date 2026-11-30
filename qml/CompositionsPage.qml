@@ -12,7 +12,8 @@ IndexPage {
     Component.onCompleted: Library.loadCompositions()
     Connections {
         target: Library
-        function onCompositionsLoaded(compositions) {
+        function onCompositionsLoaded(compositions, error) {
+            root.error = error
             root.items = compositions.map(c => ({ id: c.id, name: c.name, detail: c.composers }))
             root.loaded = true
         }

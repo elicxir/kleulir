@@ -1,0 +1,100 @@
+import QtQuick
+import Kleulir
+
+// Development aids: `--demo-*` options that open a page or start something by
+// themselves, so a change can be checked in a screenshot run (main.cpp,
+// KLEULIR_SCREENSHOT) without a person clicking. Nothing here runs without such an
+// option. Two more are read where they act: `--demo-first` (IndexPage) and
+// `--demo-song-end` (SongPage).
+//
+//   --demo-settings              the settings page
+//   --demo-page=<name>           that page (starred, artists, playlists, ...)
+//   --demo-graph=<seed>[,mode]   the graph around that node, e.g. song:<id>
+//   --demo-artist=<artist id>    that artist's page
+//   --demo-song=<song id>        that song's details
+//   --demo-variations=<song id>  every variation of that song
+//   --demo-search=<text>         the search page with that text
+//   --demo-album                 the library's first album, once it has loaded
+//   --demo-play                  with --demo-album: also plays it
+//   --demo-gapless               jumps close to the end of the first track
+//   --demo-hide-show             hides to the tray and comes back, as a tray click would
+Item {
+    id: root
+    required property var window   // the main window: hide() and bringToFront()
+
+    function has(name) {
+        return Qt.application.arguments.indexOf("--demo-" + name) >= 0
+    }
+    // What follows `--demo-<name>=`, or "" without that option.
+    function value(name) {
+        const prefix = "--demo-" + name + "="
+        const found = Qt.application.arguments.find(a => a.startsWith(prefix))
+        return found ? found.substring(prefix.length) : ""
+    }
+
+    Component.onCompleted: {
+        if (has("settings"))
+            Nav.openPage("settings")
+        if (value("page"))
+            Nav.openPage(value("page"))
+        if (value("graph")) {
+            const parts = value("graph").split(",")
+            Nav.go({ page: "graph", seed: parts[0], seedLabel: "", mode: parts[1] || "related" })
+        }
+        if (value("artist"))
+            Nav.openArtist(value("artist"), "")
+        if (value("song"))
+            Nav.openSong(value("song"), "")
+        if (value("variations"))
+            Nav.go({ page: "versions", song: { id: value("variations"), title: "" } })
+        if (value("search"))
+            Nav.search(value("search"))
+        if (has("hide-show"))
+            hideShow.start()
+        // The album list may already be there from the cache.
+        openFirstAlbum()
+    }
+
+    property bool albumOpened: false
+    property bool albumPlayed: false
+    function openFirstAlbum() {
+        if (albumOpened || Library.albums.length === 0 || !has("album"))
+            return
+        albumOpened = true
+        Nav.openAlbum(Library.albums[0])
+        if (has("play"))
+            Library.loadAlbum(Library.albums[0].id)
+    }
+    Connections {
+        target: Library
+        function onAlbumsChanged() { root.openFirstAlbum() }
+        function onAlbumLoaded(id, album) {
+            if (root.has("play") && !root.albumPlayed) {
+                root.albumPlayed = true
+                Player.playAlbum(album, 0)
+            }
+        }
+    }
+
+    Timer {
+        interval: 2500
+        running: root.has("gapless") && Player.playing && Player.currentIndex === 0
+        onTriggered: Player.seek(Player.duration - 5)
+    }
+
+    Timer {
+        id: hideShow
+        property int step: 0
+        interval: 800
+        repeat: true
+        onTriggered: {
+            ++step
+            if (step === 1) {
+                root.window.hide()
+            } else if (step === 2) {
+                root.window.bringToFront()
+                stop()
+            }
+        }
+    }
+}

@@ -61,7 +61,7 @@ Item {
     Component.onCompleted: Qt.callLater(request)
 
     function centreOn(node) {
-        Nav.go({ page: "graph", seed: node.id, label: node.label,
+        Nav.go({ page: "graph", seed: node.id, seedLabel: node.label,
                  mode: node.type === "song" || root.mode !== "similar" ? root.mode : "related" })
     }
 

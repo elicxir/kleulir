@@ -8,6 +8,7 @@ Item {
     id: root
     property var playlist          // starts as the summary from the list
     property bool renaming: false
+    property string loadError: ""
 
     readonly property var tracks: playlist && playlist.tracks ? playlist.tracks : []
     readonly property int totalSeconds: tracks.reduce((s, t) => s + t.duration, 0)
@@ -21,7 +22,11 @@ Item {
     Connections {
         target: Library
         function onPlaylistLoaded(id, loaded) {
-            if (root.playlist && id === root.playlist.id)
+            if (!root.playlist || id !== root.playlist.id)
+                return
+            // A failed load leaves what the page shows.
+            root.loadError = loaded.error || ""
+            if (!loaded.error)
                 root.playlist = loaded
         }
         function onPlaylistChanged(id) {
@@ -58,18 +63,14 @@ Item {
                 width: parent.width
                 spacing: 6
 
-                Text {
+                Kicker {
                     text: "PLAYLIST"
-                    color: Theme.textDim
-                    font.pixelSize: 11
-                    font.weight: Font.DemiBold
-                    font.letterSpacing: 0.6
                 }
                 CopyText {
                     visible: !root.renaming
                     Layout.fillWidth: true
                     text: root.playlist ? root.playlist.name : ""
-                    font.pixelSize: 32
+                    font.pixelSize: Theme.fontHeadline
                     font.weight: Font.Bold
                 }
                 TextField {
@@ -92,10 +93,11 @@ Item {
                     }
                 }
                 Text {
-                    text: root.playlist && root.playlist.tracks
+                    text: root.loadError.length > 0 ? root.loadError
+                          : root.playlist && root.playlist.tracks
                           ? root.tracks.length + " tracks · " + Theme.time(root.totalSeconds)
                           : "Loading…"
-                    color: Theme.textDim
+                    color: root.loadError.length > 0 ? Theme.estimated : Theme.textDim
                     font.pixelSize: Theme.fontBody
                 }
 
@@ -103,47 +105,19 @@ Item {
                     spacing: Theme.gap
                     Layout.topMargin: 10
 
-                    AbstractButton {
-                        id: playButton
-                        implicitHeight: 36
-                        implicitWidth: playRow.implicitWidth + 32
-                        hoverEnabled: true
+                    PlayButton {
                         enabled: root.tracks.length > 0
-                        Accessible.name: "Play"
                         onClicked: Player.playTracks(root.tracks, null, 0)
-                        background: Rectangle {
-                            color: !playButton.enabled ? Theme.raised
-                                   : playButton.down ? Theme.textDim
-                                   : playButton.hovered ? "#ffffff" : Theme.text
-                        }
-                        contentItem: Item {
-                            Row {
-                                id: playRow
-                                anchors.centerIn: parent
-                                spacing: 6
-                                Icon {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    name: "play"
-                                    size: 18
-                                    color: playButton.enabled ? Theme.bg : Theme.textFaint
-                                }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "Play"
-                                    color: playButton.enabled ? Theme.bg : Theme.textFaint
-                                    font.pixelSize: Theme.fontBody
-                                    font.weight: Font.Bold
-                                }
-                            }
-                        }
                     }
-                    IconButton {
+                    OutlineButton {
                         text: "Add to queue"
                         enabled: root.tracks.length > 0
                         onClicked: Player.enqueueMany(root.tracks, null)
                     }
-                    IconButton {
+                    OutlineButton {
+                        glyph: "shuffle"
                         text: "Add shuffled"
+                        Accessible.name: "Add shuffled to queue"
                         enabled: root.tracks.length > 1
                         onClicked: Player.enqueueShuffled(root.tracks, null)
                     }

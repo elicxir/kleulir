@@ -23,7 +23,6 @@ class App : public QObject {
   // 0 follows the Windows setting, which is systemWheelLines. Applies at once.
   Q_PROPERTY(int wheelLines READ wheelLines WRITE setWheelLines NOTIFY changed)
   Q_PROPERTY(int systemWheelLines READ systemWheelLines CONSTANT)
-  // Closing the window hides it to the tray instead of quitting.
   // Song lists: the most room the artist column takes, in pixels (the artist-and-album
   // column of search results takes 1.75 times that). The title gets the rest.
   Q_PROPERTY(int artistColumnWidth READ artistColumnWidth WRITE setArtistColumnWidth NOTIFY changed)
@@ -31,8 +30,8 @@ class App : public QObject {
   // "played", the album it was played from (a virtual album's own cover), or "own",
   // the album the file belongs to.
   Q_PROPERTY(QString queueCover READ queueCover WRITE setQueueCover NOTIFY changed)
+  // Closing the window hides it to the tray instead of quitting.
   Q_PROPERTY(bool closeToTray READ closeToTray WRITE setCloseToTray NOTIFY changed)
-  // Start with the window hidden (only with closeToTray).
   // Start with Windows, hidden in the tray (an entry under the user's Run key that
   // launches kleulir with --hidden). Launched any other way, the window opens.
   Q_PROPERTY(bool startWithWindows READ startWithWindows WRITE setStartWithWindows NOTIFY changed)

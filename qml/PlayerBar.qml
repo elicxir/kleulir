@@ -66,24 +66,13 @@ Rectangle {
                     Layout.fillWidth: true
                     visible: Player.current !== null
                     spacing: 0
-                    readonly property bool artistLink: Player.current !== null && !!Player.current.artistId
-                    Text {
+                    // Click: the playing track's artist.
+                    LinkText {
                         Layout.maximumWidth: 200
                         text: Player.current ? Player.current.artist : ""
-                        color: artistHover.hovered ? Theme.text : Theme.textDim
+                        linked: Player.current !== null && !!Player.current.artistId
                         font.pixelSize: Theme.fontSmall
-                        font.underline: artistHover.hovered
-                        elide: Text.ElideRight
-                        // Click: the playing track's artist.
-                        HoverHandler {
-                            id: artistHover
-                            enabled: byline.artistLink
-                            cursorShape: Qt.PointingHandCursor
-                        }
-                        TapHandler {
-                            enabled: byline.artistLink
-                            onTapped: Nav.openArtist(Player.current.artistId, Player.current.artistName)
-                        }
+                        onClicked: Nav.openArtist(Player.current.artistId, Player.current.artistName)
                     }
                     Text {
                         visible: Player.current !== null && Player.current.album.length > 0
@@ -91,21 +80,13 @@ Rectangle {
                         color: Theme.textDim
                         font.pixelSize: Theme.fontSmall
                     }
-                    Text {
+                    // Click: the playing track's album.
+                    LinkText {
                         Layout.fillWidth: true
                         text: Player.current ? Player.current.album : ""
-                        color: albumHover.hovered ? Theme.text : Theme.textDim
+                        linked: Player.current !== null && !!Player.current.albumId
                         font.pixelSize: Theme.fontSmall
-                        font.underline: albumHover.hovered
-                        elide: Text.ElideRight
-                        // Click: the playing track's album.
-                        HoverHandler {
-                            id: albumHover
-                            cursorShape: Qt.PointingHandCursor
-                        }
-                        TapHandler {
-                            onTapped: Nav.openAlbumId(Player.current.albumId, Player.current.album)
-                        }
+                        onClicked: Nav.openAlbumId(Player.current.albumId, Player.current.album)
                     }
                 }
             }

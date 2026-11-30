@@ -98,17 +98,13 @@ Item {
                     Layout.alignment: Qt.AlignBottom
                     spacing: 6
 
-                    Text {
+                    Kicker {
                         text: root.album && root.album.kind === "virtual" ? "VIRTUAL ALBUM" : "ALBUM"
-                        color: Theme.textDim
-                        font.pixelSize: 11
-                        font.weight: Font.DemiBold
-                        font.letterSpacing: 0.6
                     }
                     CopyText {
                         Layout.fillWidth: true
                         text: root.album ? root.album.title : ""
-                        font.pixelSize: 32
+                        font.pixelSize: Theme.fontHeadline
                         font.weight: Font.Bold
                     }
                     // The artist opens their page; the rest can be copied.
@@ -147,90 +143,21 @@ Item {
                         spacing: Theme.gap
                         Layout.topMargin: 10
 
-                        AbstractButton {
-                            id: playButton
-                            implicitHeight: 36
-                            implicitWidth: playRow.implicitWidth + 32
-                            hoverEnabled: true
+                        PlayButton {
                             enabled: root.tracks.length > 0
-                            Accessible.name: "Play"
                             onClicked: Player.playAlbum(root.album, 0)
-                            background: Rectangle {
-                                color: playButton.down ? Theme.textDim
-                                       : playButton.hovered ? "#ffffff" : Theme.text
-                            }
-                            contentItem: Item {
-                                Row {
-                                    id: playRow
-                                    anchors.centerIn: parent
-                                    spacing: 6
-                                    Icon {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        name: "play"
-                                        size: 18
-                                        color: Theme.bg
-                                    }
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: "Play"
-                                        color: Theme.bg
-                                        font.pixelSize: Theme.fontBody
-                                        font.weight: Font.Bold
-                                    }
-                                }
-                            }
                         }
-                        AbstractButton {
-                            id: enqueueButton
-                            implicitHeight: 36
-                            implicitWidth: enqueueLabel.implicitWidth + 32
-                            hoverEnabled: true
+                        OutlineButton {
+                            text: "Add to queue"
                             enabled: root.tracks.length > 0
                             onClicked: Player.enqueueMany(root.tracks, root.album)
-                            background: Rectangle {
-                                color: enqueueButton.hovered ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
-                                border.color: Qt.rgba(1, 1, 1, 0.28)
-                            }
-                            contentItem: Text {
-                                id: enqueueLabel
-                                text: "Add to queue"
-                                color: Theme.text
-                                font.pixelSize: Theme.fontBody
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                            }
                         }
-                        AbstractButton {
-                            id: shuffledButton
-                            implicitHeight: 36
-                            implicitWidth: shuffledRow.implicitWidth + 32
-                            hoverEnabled: true
-                            enabled: root.tracks.length > 1
+                        OutlineButton {
+                            glyph: "shuffle"
+                            text: "Add shuffled"
                             Accessible.name: "Add shuffled to queue"
+                            enabled: root.tracks.length > 1
                             onClicked: Player.enqueueShuffled(root.tracks, root.album)
-                            background: Rectangle {
-                                color: shuffledButton.hovered ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
-                                border.color: Qt.rgba(1, 1, 1, 0.28)
-                            }
-                            contentItem: Item {
-                                Row {
-                                    id: shuffledRow
-                                    anchors.centerIn: parent
-                                    spacing: 6
-                                    Icon {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        name: "shuffle"
-                                        size: 16
-                                        color: Theme.text
-                                    }
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: "Add shuffled"
-                                        color: Theme.text
-                                        font.pixelSize: Theme.fontBody
-                                    }
-                                }
-                            }
                         }
                         IconButton {
                             implicitWidth: 36

@@ -31,6 +31,13 @@ GridView {
             else
                 Player.enqueueMany(album.tracks, album)
         }
+        // Nothing on screen waits for this album: say why nothing happened.
+        function onAlbumFailed(id, message) {
+            if (!grid.pending || id !== grid.pending.id)
+                return
+            grid.pending = null
+            Library.problem(message)
+        }
     }
 
     property PopupMenu menu: PopupMenu {
