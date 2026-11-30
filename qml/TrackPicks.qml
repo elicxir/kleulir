@@ -22,6 +22,8 @@ GridLayout {
             required property int index
             readonly property bool isCurrent: Player.current !== null && Player.current.trackId === modelData.id
             readonly property bool hot: area.containsMouse
+            // Shown with its main album (or its file's, by the setting).
+            readonly property var shownAlbum: Player.albumFor(modelData, null)
 
             Layout.fillWidth: true
             Layout.preferredWidth: 0
@@ -65,8 +67,8 @@ GridLayout {
                     Layout.preferredHeight: 40
                     Cover {
                         anchors.fill: parent
-                        title: cell.modelData.album || cell.modelData.title
-                        art: cell.modelData.coverArt || ""
+                        title: cell.shownAlbum.title || cell.modelData.title
+                        art: cell.shownAlbum.coverArt
                     }
                     Rectangle {
                         anchors.fill: parent
@@ -94,7 +96,7 @@ GridLayout {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: cell.modelData.album || ""
+                        text: cell.shownAlbum.title
                         color: Theme.textDim
                         font.pixelSize: Theme.fontSmall
                         elide: Text.ElideRight

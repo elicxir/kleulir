@@ -83,6 +83,15 @@ QVariantMap trackMap(const Song& s, const QString& work) {
       {"work", work},
       {"album", qs(s.album)},
       {"albumId", qs(s.album_id)},
+      // The virtual albums it is on, in the server's order (eos only): the first one's
+      // cover is the track's own, unless set otherwise.
+      {"virtualAlbumIds", [&s] {
+         QStringList ids;
+         for (const std::string& id : s.virtual_album_ids) ids << qs(id);
+         return ids;
+       }()},
+      // The album chosen to stand for it (eos); its coverArt above is then that album's.
+      {"mainAlbumId", qs(s.main_album_id.value_or(""))},
       {"starred", s.starred.has_value()},
       {"estimated", estimated(s.arrangement_provenance.value_or(""))},
       // Other recordings of the same composition (eos only).
@@ -100,6 +109,49 @@ QString describe(const std::exception& e) {
 }
 
 }  // namespace
+
+QVariantMap Library::albumById(const QString& id) const {
+  if (id.isEmpty()) return {};
+  for (const QVariant& a : albums_) {
+    const QVariantMap album = a.toMap();
+    if (album.value("id").toString() == id) return album;
+  }
+  return {};
+}
+
+QString Library::mainAlbumOf(const QString& songId, const QString& known) const {
+  return mainAlbums_.value(songId, known);
+}
+
+void Library::setMainAlbum(const QString& songId, const QString& albumId) {
+  auto api = Session::instance()->api();
+  if (!api || songId.isEmpty()) return;
+
+  const bool had = mainAlbums_.contains(songId);
+  const QString before = mainAlbums_.value(songId);
+  const auto apply = [this, songId](bool set, const QString& id) {
+    if (set)
+      mainAlbums_.insert(songId, id);
+    else
+      mainAlbums_.remove(songId);
+    ++mainAlbumRevision_;
+    emit mainAlbumsChanged();
+  };
+  apply(true, albumId);
+  details_.clear();  // their songs' main albums are now out of date
+
+  Session::async([this, api, songId, albumId, had, before, apply] {
+    try {
+      if (albumId.isEmpty())
+        api->clear_main_album(songId.toStdString());
+      else
+        api->set_main_album(songId.toStdString(), albumId.toStdString());
+    } catch (const std::exception& e) {
+      report(e);
+      deliver(api, [had, before, apply] { apply(had, before); });
+    }
+  });
+}
 
 Library::Library(QObject* parent) : QObject(parent) {
   // Show last run's album list at once; the server's answer replaces it.
@@ -1109,6 +1161,15 @@ void Library::loadSong(const QString& id) {
                         about.join(QStringLiteral(" · ")), estimated(v.link.provenance)));
             }
             QVariantList sections = songSections(s, albumNav, virtualAlbums);
+
+            // The albums that may stand for the song: its own, then its virtual albums.
+            QVariantList choices;
+            if (detailed && !d.album.id.empty()) {
+              choices.append(albumMap(d.album));
+              for (const SongDetail::VirtualAlbumLink& v : d.virtual_albums) choices.append(albumMap(v.album));
+            }
+            map["albumChoices"] = choices;
+            map["mainAlbumId"] = qs(s.main_album_id.value_or(""));
 
             // What the music is: composition, arrangement, works. Only an eos server knows.
             QVariantList music;

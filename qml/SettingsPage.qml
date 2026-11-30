@@ -145,17 +145,18 @@ Flickable {
                 Layout.topMargin: 6
 
                 Text {
-                    text: "Queue covers"
+                    text: "Track covers"
                     color: Theme.textDim
                     font.pixelSize: Theme.fontBody
                 }
                 Segmented {
-                    options: [{ key: "played", label: "Album played from" }, { key: "own", label: "Track's own album" }]
+                    options: [{ key: "played", label: "Album played from" }, { key: "main", label: "Main album" },
+                              { key: "own", label: "File's album" }]
                     current: App.queueCover
                     onPicked: key => App.queueCover = key
                 }
                 Text {
-                    text: "A track queued from a virtual album shows that album's cover, or the one its file belongs to. Applies to tracks queued from now on."
+                    text: "The album a track shows with in the queue, the player and picks. Main album: the first virtual album it is on, else its file's. Applies to tracks queued from now on."
                     color: Theme.textFaint
                     font.pixelSize: Theme.fontSmall
                     Layout.fillWidth: true

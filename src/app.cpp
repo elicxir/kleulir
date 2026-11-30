@@ -170,11 +170,11 @@ void App::setArtistColumnWidth(int pixels) {
 
 QString App::queueCover() const {
   const QString source = settings().value("queue/cover", "played").toString();
-  return source == "own" ? source : QStringLiteral("played");
+  return source == "own" || source == "main" ? source : QStringLiteral("played");
 }
 
 void App::setQueueCover(const QString& source) {
-  if (source == queueCover() || (source != "own" && source != "played")) return;
+  if (source == queueCover() || (source != "own" && source != "main" && source != "played")) return;
   settings().setValue("queue/cover", source);
   emit changed();
 }

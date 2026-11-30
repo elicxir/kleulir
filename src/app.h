@@ -27,9 +27,10 @@ class App : public QObject {
   // Song lists: the most room the artist column takes, in pixels (the artist-and-album
   // column of search results takes 1.75 times that). The title gets the rest.
   Q_PROPERTY(int artistColumnWidth READ artistColumnWidth WRITE setArtistColumnWidth NOTIFY changed)
-  // The cover a queued track shows (queue, player bar, Windows media overlay):
-  // "played", the album it was played from (a virtual album's own cover), or "own",
-  // the album the file belongs to.
+  // The cover a track shows (queue, player bar, Windows media overlay, an artist's
+  // picks): "played", the album it was played from (a virtual album's own cover), else
+  // its main album; "main", its main album (the first virtual album it is on, else its
+  // file's); "own", the album its file belongs to.
   Q_PROPERTY(QString queueCover READ queueCover WRITE setQueueCover NOTIFY changed)
   // Where F12 saves its pictures, as a native path; "" is Pictures\kleulir. Takes a
   // path or a file: URL (what a folder dialog gives).

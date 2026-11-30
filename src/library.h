@@ -32,6 +32,8 @@ class Library : public QObject {
   Q_PROPERTY(QString error READ error NOTIFY statusChanged)
   // Bumped whenever a star changes; bindings that call isStarred() read it to re-run.
   Q_PROPERTY(int starRevision READ starRevision NOTIFY starsChanged)
+  // Goes up whenever a song's main album is set or cleared here.
+  Q_PROPERTY(int mainAlbumRevision READ mainAlbumRevision NOTIFY mainAlbumsChanged)
   // The artists, in reading order: id, name, albumCount, songCount, index ("A", "カ",
   // "#"..., or "" on eos) and coverArt (their picture, or ""). An eos server lists
   // everybody credited on anything; other servers the album artists only.
@@ -56,6 +58,17 @@ class Library : public QObject {
 
   int starRevision() const { return starRevision_; }
   Q_INVOKABLE bool isStarred(const QString& id) const { return starred_.contains(id); }
+  // An album in the list, physical or virtual (id, title, coverArt, kind...); empty
+  // when it is not there.
+  Q_INVOKABLE QVariantMap albumById(const QString& id) const;
+
+  // A song's main album: the album, physical or virtual, chosen to stand for it (eos,
+  // shared by every client; only an administrator may change it). `known` is what the
+  // song's data said; a choice made here since then wins. "" when none is chosen.
+  int mainAlbumRevision() const { return mainAlbumRevision_; }
+  Q_INVOKABLE QString mainAlbumOf(const QString& songId, const QString& known) const;
+  // Sets it, or clears it with "". Shown at once; put back if the server refuses.
+  Q_INVOKABLE void setMainAlbum(const QString& songId, const QString& albumId);
   // Songs or albums. Shown at once; put back if the server refuses.
   Q_INVOKABLE void setStarred(const QStringList& ids, bool starred);
 
@@ -131,6 +144,7 @@ class Library : public QObject {
   void albumLoaded(const QString& id, const QVariantMap& album);
   void albumFailed(const QString& id, const QString& message);
   void starsChanged();
+  void mainAlbumsChanged();
   void searchLoaded(const QString& query, const QVariantMap& result);
   void artistsChanged();
   void playlistsChanged();
@@ -174,6 +188,8 @@ class Library : public QObject {
   QHash<QString, QVariantMap> details_;  // albums already fetched this run
   QSet<QString> starred_;
   int starRevision_ = 0;
+  QHash<QString, QString> mainAlbums_;  // song id -> main album chosen this run ("" cleared)
+  int mainAlbumRevision_ = 0;
   QList<std::function<void()>> deferred_;  // loads asked for before the session was ready
   bool loading_ = false;
   bool fresh_ = false;  // the list came from the server this run, not from the cache
