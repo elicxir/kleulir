@@ -16,8 +16,20 @@ Item {
     property bool shadow: false
 
     readonly property real hue: Theme.coverHue(title)
-    readonly property bool hasArt: art.length > 0 && image.status !== Image.Error
-    readonly property bool loaded: image.status === Image.Ready
+    // The server could not be asked (still signing in, offline): no picture came back.
+    readonly property bool empty: image.status === Image.Ready && image.implicitWidth <= 0
+    readonly property bool hasArt: art.length > 0 && image.status !== Image.Error && !empty
+    readonly property bool loaded: image.status === Image.Ready && !empty
+    // Asked again once the session is ready.
+    property int retry: 0
+    Connections {
+        target: Session
+        enabled: root.empty
+        function onChanged() {
+            if (Session.state === Session.Ready)
+                root.retry++
+        }
+    }
 
     // Ask for one of a few fixed sizes rather than the exact item size, so resizing
     // the window does not reload every cover and all places share cached files.
@@ -63,7 +75,8 @@ Item {
             id: image
             anchors.fill: parent
             // Wait for a real size, or the first request would use the wrong bucket.
-            source: root.art.length > 0 && root.width > 0 ? "image://cover/" + root.art : ""
+            source: root.art.length > 0 && root.width > 0
+                    ? "image://cover/" + root.art + (root.retry > 0 ? "?retry=" + root.retry : "") : ""
             sourceSize: Qt.size(root.bucket, root.bucket)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
