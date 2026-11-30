@@ -12,6 +12,7 @@ Item {
     property var albums: []
     property var songs: []
     property bool loaded: false
+    property string error: ""
     // The name as the page was opened with, or once loaded the server's (a link may
     // know only the id).
     property string name: artist && artist.name ? artist.name : ""
@@ -32,6 +33,7 @@ Item {
                 return
             root.albums = data.albums || []
             root.songs = data.songs || []
+            root.error = data.error || ""
             if (data.name)
                 root.name = data.name
             if (data.coverArt)
@@ -79,23 +81,21 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 4
-                        Text {
+                        Kicker {
                             text: "ARTIST"
-                            color: Theme.textDim
-                            font.pixelSize: 11
-                            font.weight: Font.DemiBold
-                            font.letterSpacing: 0.6
                         }
                         CopyText {
                             Layout.fillWidth: true
                             text: root.name
-                            font.pixelSize: 32
+                            font.pixelSize: Theme.fontHeadline
                             font.weight: Font.Bold
                         }
                         Text {
                             text: {
                                 if (!root.loaded)
                                     return "Loading…"
+                                if (root.error.length > 0)
+                                    return root.error
                                 const parts = []
                                 if (root.albums.length > 0 || root.songs.length === 0)
                                     parts.push(root.albums.length + (root.albums.length === 1 ? " album" : " albums"))
@@ -103,7 +103,7 @@ Item {
                                     parts.push(root.songs.length + (root.songs.length === 1 ? " track" : " tracks"))
                                 return parts.join(" · ")
                             }
-                            color: Theme.textDim
+                            color: root.error.length > 0 ? Theme.estimated : Theme.textDim
                             font.pixelSize: Theme.fontBody
                         }
                     }
@@ -115,12 +115,9 @@ Item {
                     visible: root.albums.length > 0
                     Layout.fillWidth: true
                     spacing: 4
-                    Text {
+                    Heading {
                         Layout.fillWidth: true
                         text: "Albums"
-                        color: Theme.text
-                        font.pixelSize: 15
-                        font.weight: Font.DemiBold
                     }
                     IconButton {
                         visible: albumRow.canLeft || albumRow.canRight
@@ -151,11 +148,8 @@ Item {
                 RowLayout {
                     visible: root.songs.length > 0
                     spacing: 12
-                    Text {
+                    Heading {
                         text: "Tracks"
-                        color: Theme.text
-                        font.pixelSize: 15
-                        font.weight: Font.DemiBold
                     }
                     IconButton {
                         text: "Play all"

@@ -9,12 +9,8 @@ Rectangle {
 
     // The page that is open; an album belongs under Albums.
     readonly property string currentKey: {
-        const page = Nav.current.page
-        const parents = {
-            album: "albums", artist: "artists", playlist: "playlists",
-            folder: "folders", work: "works", composition: "compositions", versions: "compositions"
-        }
-        return parents[page] || page
+        const page = Nav.pages[Nav.current.page]
+        return page && page.under ? page.under : Nav.current.page
     }
 
     // Only pages that exist; Genres and Suggestions come as they are built.

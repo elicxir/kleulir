@@ -29,24 +29,6 @@ Flickable {
         implicitHeight: 1
         color: Theme.line
     }
-    component OutlineButton: AbstractButton {
-        id: outline
-        implicitHeight: 34
-        implicitWidth: outlineLabel.implicitWidth + 32
-        hoverEnabled: true
-        background: Rectangle {
-            color: outline.hovered ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
-            border.color: Qt.rgba(1, 1, 1, 0.28)
-        }
-        contentItem: Text {
-            id: outlineLabel
-            text: outline.text
-            color: Theme.text
-            font.pixelSize: Theme.fontBody
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-        }
-    }
     // A labelled on/off row.
     component Toggle: AbstractButton {
         id: toggle
@@ -292,6 +274,7 @@ Flickable {
                     font.pixelSize: Theme.fontBody
                 }
                 OutlineButton {
+                    implicitHeight: 34
                     text: "Restart now"
                     onClicked: App.restart()
                 }
@@ -577,6 +560,7 @@ Flickable {
                 spacing: Theme.gap
                 Layout.topMargin: 4
                 OutlineButton {
+                    implicitHeight: 34
                     text: "Refresh"
                     enabled: !Library.loading
                     onClicked: Library.refreshAll()
@@ -652,6 +636,7 @@ Flickable {
             }
 
             OutlineButton {
+                implicitHeight: 34
                 Layout.topMargin: 4
                 text: "Log out"
                 // Forgets this device's key and returns to the login screen.

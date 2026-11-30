@@ -87,17 +87,13 @@ Item {
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignVCenter
                     spacing: 4
-                    Text {
+                    Kicker {
                         text: "TRACK"
-                        color: Theme.textDim
-                        font.pixelSize: 11
-                        font.weight: Font.DemiBold
-                        font.letterSpacing: 0.6
                     }
                     CopyText {
                         Layout.fillWidth: true
                         text: root.info.title || (root.song ? root.song.title : "")
-                        font.pixelSize: 32
+                        font.pixelSize: Theme.fontHeadline
                         font.weight: Font.Bold
                     }
                     // Artist · album · length; the artist and the album open their pages.
@@ -187,7 +183,7 @@ Item {
                             labelSize: Theme.fontSmall
                             implicitHeight: 26
                             onClicked: Nav.go({ page: "graph", seed: "song:" + root.song.id,
-                                                label: root.info.title || "", mode: "related" })
+                                                seedLabel: root.info.title || "", mode: "related" })
                         }
                     }
                 }
@@ -209,12 +205,9 @@ Item {
                     Layout.fillWidth: true
                     spacing: 0
 
-                    Text {
+                    Heading {
                         Layout.bottomMargin: 8
                         text: section.modelData.title
-                        color: Theme.text
-                        font.pixelSize: 15
-                        font.weight: Font.DemiBold
                     }
                     Rectangle {
                         Layout.fillWidth: true

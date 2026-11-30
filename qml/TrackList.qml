@@ -180,7 +180,7 @@ ListView {
         readonly property bool isCurrent: Player.current !== null && Player.current.trackId === trackId
         readonly property bool isSelected: list.isSelected(index)
         readonly property bool hot: rowArea.containsMouse || starButton.hovered || moreButton.hovered || variationsArea.containsMouse || badgeArea.containsMouse
-                                    || artistArea.containsMouse || albumArea.containsMouse
+                                    || artistLink.hovered || albumLink.hovered
         readonly property bool starred: {
             Library.starRevision
             return Library.isStarred(trackId)
@@ -353,21 +353,13 @@ ListView {
                 readonly property bool withAlbum: list.showAlbum && row.albumTitle.length > 0
                 readonly property bool artistLink: !!row.track && !!row.track.artistId
                 readonly property bool albumLink: !!row.track && !!row.track.albumId
-                Text {
+                LinkText {
+                    id: artistLink
                     Layout.maximumWidth: byline.withAlbum ? list.artistWidth * 0.45 : list.artistWidth
                     text: row.artist
-                    color: artistArea.containsMouse ? Theme.text : Theme.textDim
+                    linked: byline.artistLink
                     font.pixelSize: Theme.fontBody
-                    font.underline: artistArea.containsMouse
-                    elide: Text.ElideRight
-                    MouseArea {
-                        id: artistArea
-                        anchors.fill: parent
-                        enabled: byline.artistLink
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: Nav.openArtist(row.track.artistId, row.track.artistName)
-                    }
+                    onClicked: Nav.openArtist(row.track.artistId, row.track.artistName)
                 }
                 Text {
                     visible: byline.withAlbum
@@ -375,22 +367,14 @@ ListView {
                     color: Theme.textDim
                     font.pixelSize: Theme.fontBody
                 }
-                Text {
+                LinkText {
+                    id: albumLink
                     visible: byline.withAlbum
                     Layout.fillWidth: true
                     text: row.albumTitle
-                    color: albumArea.containsMouse ? Theme.text : Theme.textDim
+                    linked: byline.albumLink
                     font.pixelSize: Theme.fontBody
-                    font.underline: albumArea.containsMouse
-                    elide: Text.ElideRight
-                    MouseArea {
-                        id: albumArea
-                        anchors.fill: parent
-                        enabled: byline.albumLink
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: Nav.openAlbumId(row.track.albumId, row.albumTitle)
-                    }
+                    onClicked: Nav.openAlbumId(row.track.albumId, row.albumTitle)
                 }
                 Item { Layout.fillWidth: true; visible: !byline.withAlbum }
             }

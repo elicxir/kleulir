@@ -13,6 +13,7 @@ Item {
     property var albums: []
     property bool foldersLoaded: false
     property bool albumsLoaded: false
+    property string error: ""
 
     readonly property string folderId: folder ? folder.id : ""
     readonly property var subfolders: all.filter(f => f.parentId === folderId)
@@ -32,6 +33,7 @@ Item {
     }
 
     function request() {
+        error = ""
         Library.loadFolders()
         albums = []
         albumsLoaded = folderId === ""
@@ -43,14 +45,18 @@ Item {
 
     Connections {
         target: Library
-        function onFoldersLoaded(folders) {
+        function onFoldersLoaded(folders, error) {
             root.all = folders
+            if (error)
+                root.error = error
             root.foldersLoaded = true
         }
         function onFolderLoaded(id, data) {
             if (id !== root.folderId)
                 return
             root.albums = data.albums || []
+            if (data.error)
+                root.error = data.error
             root.albumsLoaded = true
         }
     }
@@ -128,8 +134,9 @@ Item {
             Layout.fillHeight: true
             Text {
                 anchors.centerIn: parent
-                text: root.folder ? "This folder is empty." : "The server has no folders yet."
-                color: Theme.textFaint
+                text: root.error.length > 0 ? root.error
+                      : root.folder ? "This folder is empty." : "The server has no folders yet."
+                color: root.error.length > 0 ? Theme.estimated : Theme.textFaint
                 font.pixelSize: 14
             }
         }

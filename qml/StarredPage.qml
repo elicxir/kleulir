@@ -10,6 +10,7 @@ Item {
     property var albums: []
     property var songs: []
     property bool loaded: false
+    property string error: ""
 
     Component.onCompleted: Library.loadStarred()
 
@@ -18,6 +19,7 @@ Item {
         function onStarredLoaded(result) {
             root.albums = result.albums || []
             root.songs = result.songs || []
+            root.error = result.error || ""
             root.loaded = true
         }
         // A star changed somewhere: refresh, but not on every click of a burst.
@@ -34,8 +36,9 @@ Item {
     Text {
         anchors.centerIn: parent
         visible: root.empty
-        text: root.loaded ? "Nothing starred yet. Use the heart on a track or an album." : "Loading…"
-        color: Theme.textFaint
+        text: root.error.length > 0 ? root.error
+              : root.loaded ? "Nothing starred yet. Use the heart on a track or an album." : "Loading…"
+        color: root.error.length > 0 ? Theme.estimated : Theme.textFaint
         font.pixelSize: 14
     }
 
@@ -79,12 +82,9 @@ Item {
                     }
                 }
 
-                Text {
+                Heading {
                     visible: root.albums.length > 0
                     text: "Albums"
-                    color: Theme.text
-                    font.pixelSize: 15
-                    font.weight: Font.DemiBold
                 }
                 AlbumRow {
                     visible: root.albums.length > 0
@@ -96,11 +96,8 @@ Item {
                 RowLayout {
                     visible: root.songs.length > 0
                     spacing: 12
-                    Text {
+                    Heading {
                         text: "Tracks"
-                        color: Theme.text
-                        font.pixelSize: 15
-                        font.weight: Font.DemiBold
                     }
                     IconButton {
                         text: "Play all"

@@ -88,7 +88,7 @@ PopupMenu {
             if (root.showGraph)
                 root.showGraph(root.tracks[0])
             else
-                Nav.go({ page: "graph", seed: "song:" + root.tracks[0].id, label: root.tracks[0].title, mode: "related" })
+                Nav.go({ page: "graph", seed: "song:" + root.tracks[0].id, seedLabel: root.tracks[0].title, mode: "related" })
         }
     }
     PopupMenuItem {

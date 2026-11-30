@@ -3,10 +3,8 @@ import QtQuick
 import Kleulir
 
 // Where the content area is, with a back/forward history like a browser's.
-// An entry is { page, album? | artist? | playlist? | ... }; page is one of albums,
-// album, artists, artist, starred, playlists, playlist, search, settings, and on an
-// eos server folders, folder, works, work, compositions, composition, versions, graph.
-// song (one song's details, { song: { id, title } }) is there on every server.
+// An entry is { page, ... }: `page` names one of `pages` below, and the rest is what that
+// page is opened with (its properties): { page: "album", album: {...} }.
 QtObject {
     id: root
 
@@ -19,25 +17,43 @@ QtObject {
     // The search text. Typing changes this without adding history entries.
     property string query: ""
 
+    // Every page. `file` draws it (the album grid has none: Main keeps it alive, so it
+    // keeps its scroll position); `under` is the sidebar entry a page belongs to when it
+    // is not one itself. folders, works, compositions, versions and graph need an eos
+    // server.
+    readonly property var pages: ({
+        albums: {},
+        album: { file: "AlbumPage.qml", under: "albums" },
+        artists: { file: "ArtistsPage.qml" },
+        artist: { file: "ArtistPage.qml", under: "artists" },
+        starred: { file: "StarredPage.qml" },
+        playlists: { file: "PlaylistsPage.qml" },
+        playlist: { file: "PlaylistPage.qml", under: "playlists" },
+        search: { file: "SearchPage.qml" },
+        settings: { file: "SettingsPage.qml" },
+        song: { file: "SongPage.qml" },
+        folders: { file: "FoldersPage.qml" },
+        folder: { file: "FoldersPage.qml", under: "folders" },
+        works: { file: "WorksPage.qml" },
+        work: { file: "WorkPage.qml", under: "works" },
+        compositions: { file: "CompositionsPage.qml" },
+        composition: { file: "CompositionPage.qml", under: "compositions" },
+        versions: { file: "CompositionPage.qml", under: "compositions" },
+        graph: { file: "GraphPage.qml" }
+    })
+
+    // The same place: the same page of the same thing. Things (an album, a song) are told
+    // apart by their id; a label that only names the place does not count.
     function same(a, b) {
         if (a.page !== b.page)
             return false
-        if (a.page === "album")
-            return a.album.id === b.album.id
-        if (a.page === "artist")
-            return a.artist.id === b.artist.id
-        if (a.page === "playlist")
-            return a.playlist.id === b.playlist.id
-        if (a.page === "folder")
-            return a.folder.id === b.folder.id
-        if (a.page === "work")
-            return a.work.id === b.work.id
-        if (a.page === "composition")
-            return a.composition.id === b.composition.id
-        if (a.page === "versions" || a.page === "song")
-            return a.song.id === b.song.id
-        if (a.page === "graph")
-            return a.seed === b.seed && a.mode === b.mode
+        for (const key in a) {
+            if (key === "page" || key === "seedLabel")
+                continue
+            const x = a[key], y = b[key]
+            if (x !== null && typeof x === "object" ? !y || x.id !== y.id : x !== y)
+                return false
+        }
         return true
     }
 

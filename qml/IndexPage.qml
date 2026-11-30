@@ -13,6 +13,7 @@ Item {
     property string emptyText: "Nothing here yet."
     property var items: []
     property bool loaded: false
+    property string error: ""            // why the list could not be read
     signal opened(var item)
 
     // `--demo-first`: open the first entry once the list is there (screenshot runs).
@@ -84,8 +85,8 @@ Item {
             Layout.fillHeight: true
             Text {
                 anchors.centerIn: parent
-                text: root.loaded ? root.emptyText : "Loading…"
-                color: Theme.textFaint
+                text: root.error.length > 0 ? root.error : root.loaded ? root.emptyText : "Loading…"
+                color: root.error.length > 0 ? Theme.estimated : Theme.textFaint
                 font.pixelSize: 14
             }
         }

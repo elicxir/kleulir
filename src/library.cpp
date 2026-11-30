@@ -24,11 +24,41 @@ namespace {
 
 QString qs(const std::string& s) { return QString::fromStdString(s); }
 
+std::vector<std::string> toStd(const QStringList& ids) {
+  std::vector<std::string> out;
+  for (const QString& id : ids) out.push_back(id.toStdString());
+  return out;
+}
+
+QString capitalized(const QString& s) { return s.left(1).toUpper() + s.mid(1); }
+
+// A link the server worked out itself (by a rule or a language model), not one a tag or
+// a person states.
+bool estimated(const std::string& provenance) { return provenance == "rule" || provenance == "llm"; }
+
+// The artist as a song or an album shows it.
+template <typename T>
+QString shownArtist(const T& item) {
+  return qs(item.display_artist.empty() ? item.artist : item.display_artist);
+}
+
+// Reads a paged /ext list to its end: `fetch(page)` gets one page, `each(item)` takes
+// every item.
+template <typename Fetch, typename Each>
+void eachPage(Fetch fetch, Each each) {
+  const int step = 500;
+  for (int offset = 0;; offset += step) {
+    const auto page = fetch(Paging{.limit = step, .offset = offset});
+    for (const auto& item : page.items) each(item);
+    if (page.items.empty() || offset + step >= page.total) break;
+  }
+}
+
 QVariantMap albumMap(const Album& a) {
   return {
       {"id", qs(a.id)},
       {"title", qs(a.name)},
-      {"artist", qs(a.display_artist.empty() ? a.artist : a.display_artist)},
+      {"artist", shownArtist(a)},
       {"year", a.year.value_or(0)},
       {"kind", a.kind.empty() ? QStringLiteral("physical") : qs(a.kind)},
       {"coverArt", qs(a.cover_art)},
@@ -41,11 +71,10 @@ QVariantMap albumMap(const Album& a) {
 }
 
 QVariantMap trackMap(const Song& s, const QString& work) {
-  const std::string provenance = s.arrangement_provenance.value_or("");
   return {
       {"id", qs(s.id)},
       {"title", qs(s.title)},
-      {"artist", qs(s.display_artist.empty() ? s.artist : s.display_artist)},
+      {"artist", shownArtist(s)},
       // The first artist's page is where a click on the name goes.
       {"artistId", qs(!s.artists.empty() && !s.artists[0].id.empty() ? s.artists[0].id : s.artist_id)},
       {"artistName", qs(!s.artists.empty() && !s.artists[0].name.empty() ? s.artists[0].name : s.artist)},
@@ -55,7 +84,7 @@ QVariantMap trackMap(const Song& s, const QString& work) {
       {"album", qs(s.album)},
       {"albumId", qs(s.album_id)},
       {"starred", s.starred.has_value()},
-      {"estimated", provenance == "rule" || provenance == "llm"},
+      {"estimated", estimated(s.arrangement_provenance.value_or(""))},
       // Other recordings of the same composition (eos only).
       {"variations", s.variation_count},
       // ReplayGain of the track in dB; 0 when the file has none.
@@ -63,9 +92,7 @@ QVariantMap trackMap(const Song& s, const QString& work) {
   };
 }
 
-QString describe(const Error& e) {
-  return e.offline() ? QStringLiteral("Cannot reach the server.") : qs(e.what());
-}
+QString describe(const Error& e) { return e.offline() ? QStringLiteral("Cannot reach the server.") : qs(e.what()); }
 
 QString describe(const std::exception& e) {
   if (const auto* error = dynamic_cast<const Error*>(&e)) return describe(*error);
@@ -101,11 +128,6 @@ Library::Library(QObject* parent) : QObject(parent) {
       deferred_.clear();
       for (const auto& call : calls) call();
     }
-    if (!waiting_.isEmpty()) {
-      const QStringList ids = waiting_;
-      waiting_.clear();
-      for (const QString& id : ids) loadAlbum(id);
-    }
     if (!fresh_ && !loading_) refresh();
   });
 
@@ -127,7 +149,6 @@ void Library::refreshAll() {
 // Forgets everything that came from a server.
 void Library::reset() {
   ++generation_;
-  waiting_.clear();
   deferred_.clear();
   details_.clear();
   fresh_ = false;
@@ -194,25 +215,20 @@ void Library::refresh() {
     QVariantList list;
     QString error;
     try {
-      const int step = 500;
       if (eos) {
         // /ext lists physical and virtual albums together, in reading order.
-        for (int offset = 0;; offset += step) {
-          const auto page = api->ext_albums("all", {.limit = step, .offset = offset});
-          for (const Album& a : page.items) list.append(albumMap(a));
-          if (page.items.empty() || offset + step >= page.total) break;
-        }
+        eachPage([&](const Paging& page) { return api->ext_albums("all", page); },
+                 [&](const Album& a) { list.append(albumMap(a)); });
       } else {
+        const int step = 500;
         for (int offset = 0;; offset += step) {
           const auto page = api->album_list({.type = "alphabeticalByName", .size = step, .offset = offset});
           for (const Album& a : page) list.append(albumMap(a));
           if (static_cast<int>(page.size()) < step) break;
         }
       }
-    } catch (const Error& e) {
-      error = describe(e);
     } catch (const std::exception& e) {
-      error = QString::fromUtf8(e.what());
+      error = describe(e);
     }
     if (error.isEmpty())
       cache::write(cacheFile, QJsonDocument(QJsonArray::fromVariantList(list)).toJson(QJsonDocument::Compact));
@@ -248,63 +264,53 @@ void Library::loadAlbum(const QString& id) {
     Session::onMain([this, id, album] { emit albumLoaded(id, album); });
     return;
   }
-  auto api = Session::instance()->api();
-  if (!api) {
-    // Still reconnecting (the list on screen came from the cache): load it once
-    // the session is ready.
-    if (!waiting_.contains(id)) waiting_.append(id);
-    return;
-  }
   const bool eos = Session::instance()->eosFeatures();
 
-  Session::async([this, api, eos, id] {
-    try {
-      QVariantMap album;
-      QVariantList tracks;
-      if (eos) {
-        const auto detail = api->ext_album(id.toStdString());
-        album = albumMap(detail.album);
-        // In the album's own order; each song is labelled with its works, so the page can
-        // head runs of songs from one work without moving any song.
-        QHash<QString, QStringList> works;
-        for (const TitleGroup& group : api->album_titles(id.toStdString()))
-          if (group.title)
-            for (const Song& s : group.songs) works[qs(s.id)].append(qs(group.title->name));
-        // A virtual album is headed by work. A physical album is never cut into works:
-        // one of several discs is headed by disc alone ("Disc 1"), one of a single disc
-        // gets no headings.
-        QSet<int> discs;
-        for (const Song& s : detail.album.songs) discs.insert(s.disc_number.value_or(1));
-        const bool isVirtual = album.value("kind").toString() == QLatin1String("virtual");
-        const bool byDisc = discs.size() > 1 && !isVirtual;
-        for (const Song& s : detail.album.songs)
-          tracks.append(trackMap(s, byDisc     ? QStringLiteral("Disc %1").arg(s.disc_number.value_or(1))
-                                   : isVirtual ? works.value(qs(s.id)).join(" / ")
-                                               : QString()));
-      } else {
-        const auto full = api->album(id.toStdString());
-        album = albumMap(full);
-        for (const Song& s : full.songs) tracks.append(trackMap(s, {}));
-      }
-      // One heading for the whole album (a single work, or none) would only repeat the
-      // album's name: the page shows headings when there are at least two.
-      QSet<QString> sections;
-      for (const QVariant& t : tracks) sections.insert(t.toMap().value("work").toString());
-      album["sections"] = sections.size() > 1;
-      album["tracks"] = tracks;
-      deliver(api, [this, id, album] {
-        details_.insert(id, album);
-        absorbStars(album.value("tracks").toList());
-        emit albumLoaded(id, album);
-      });
-    } catch (const Error& e) {
-      const QString text = describe(e);
-      deliver(api, [this, id, text] { emit albumFailed(id, text); });
-    } catch (const std::exception& e) {
-      const QString text = QString::fromUtf8(e.what());
-      deliver(api, [this, id, text] { emit albumFailed(id, text); });
-    }
-  });
+  fetch([this, id] { loadAlbum(id); },
+        [eos, id](Api& api) {
+          QVariantMap album;
+          QVariantList tracks;
+          if (eos) {
+            const auto detail = api.ext_album(id.toStdString());
+            album = albumMap(detail.album);
+            // In the album's own order; each song is labelled with its works, so the page can
+            // head runs of songs from one work without moving any song.
+            QHash<QString, QStringList> works;
+            for (const TitleGroup& group : api.album_titles(id.toStdString()))
+              if (group.title)
+                for (const Song& s : group.songs) works[qs(s.id)].append(qs(group.title->name));
+            // A virtual album is headed by work. A physical album is never cut into works:
+            // one of several discs is headed by disc alone ("Disc 1"), one of a single disc
+            // gets no headings.
+            QSet<int> discs;
+            for (const Song& s : detail.album.songs) discs.insert(s.disc_number.value_or(1));
+            const bool isVirtual = album.value("kind").toString() == QLatin1String("virtual");
+            const bool byDisc = discs.size() > 1 && !isVirtual;
+            for (const Song& s : detail.album.songs)
+              tracks.append(trackMap(s, byDisc      ? QStringLiteral("Disc %1").arg(s.disc_number.value_or(1))
+                                        : isVirtual ? works.value(qs(s.id)).join(" / ")
+                                                    : QString()));
+          } else {
+            const auto full = api.album(id.toStdString());
+            album = albumMap(full);
+            for (const Song& s : full.songs) tracks.append(trackMap(s, {}));
+          }
+          // One heading for the whole album (a single work, or none) would only repeat the
+          // album's name: the page shows headings when there are at least two.
+          QSet<QString> sections;
+          for (const QVariant& t : tracks) sections.insert(t.toMap().value("work").toString());
+          album["sections"] = sections.size() > 1;
+          album["tracks"] = tracks;
+          return album;
+        },
+        [this, id](const QVariantMap& album) {
+          if (album.contains("error")) {
+            emit albumFailed(id, album.value("error").toString());
+            return;
+          }
+          details_.insert(id, album);
+          emit albumLoaded(id, album);
+        });
 }
 
 void Library::absorbStars(const QVariantList& items) {
@@ -346,13 +352,11 @@ void Library::setStarred(const QStringList& ids, bool starred) {
   details_.clear();  // their `starred` flags are now out of date
 
   Session::async([this, api, ids, starred, apply] {
-    std::vector<std::string> list;
-    for (const QString& id : ids) list.push_back(id.toStdString());
     try {
       if (starred)
-        api->star(list);
+        api->star(toStd(ids));
       else
-        api->unstar(list);
+        api->unstar(toStd(ids));
     } catch (const std::exception& e) {
       report(e);
       deliver(api, [ids, starred, apply] { apply(ids, !starred); });
@@ -361,83 +365,75 @@ void Library::setStarred(const QStringList& ids, bool starred) {
 }
 
 void Library::search(const QString& query) {
-  auto api = Session::instance()->api();
   const QString text = query.trimmed();
   if (text.isEmpty()) {
     emit searchLoaded(query, {});
     return;
   }
-  if (!api) {
-    whenReady([this, query] { search(query); });
-    return;
-  }
   const bool eos = Session::instance()->eosFeatures();
 
-  Session::async([this, api, eos, query, text] {
-    QVariantList albums, songs;
-    try {
-      if (eos) {
-        // /ext groups hits by composition; the songs of those groups come first.
-        const auto found = api->ext_search(text.toStdString(), 30);
-        QSet<QString> seen;
-        const auto add = [&](const Song& s) {
-          const QString id = qs(s.id);
-          if (seen.contains(id)) return;
-          seen.insert(id);
-          songs.append(trackMap(s, {}));
-        };
-        for (const auto& hit : found.compositions)
-          for (const Song& s : hit.songs) add(s);
-        for (const Song& s : found.songs) add(s);
-        for (const Album& a : found.albums) albums.append(albumMap(a));
-      } else {
-        const auto found = api->search({.query = text.toStdString(), .album_count = 30, .song_count = 50});
-        for (const Song& s : found.songs) songs.append(trackMap(s, {}));
-        for (const Album& a : found.albums) albums.append(albumMap(a));
-      }
-    } catch (const std::exception& e) {
-      report(e);
-      // Leave the lists empty; the page shows "no results".
-    }
-    deliver(api, [this, query, albums, songs] {
-      absorbStars(albums);
-      absorbStars(songs);
-      emit searchLoaded(query, {{"albums", albums}, {"songs", songs}});
-    });
-  });
+  fetch([this, query] { search(query); },
+        [eos, text](Api& api) {
+          QVariantList albums, songs;
+          if (eos) {
+            // /ext groups hits by composition; the songs of those groups come first.
+            const auto found = api.ext_search(text.toStdString(), 30);
+            QSet<QString> seen;
+            const auto add = [&](const Song& s) {
+              const QString id = qs(s.id);
+              if (seen.contains(id)) return;
+              seen.insert(id);
+              songs.append(trackMap(s, {}));
+            };
+            for (const auto& hit : found.compositions)
+              for (const Song& s : hit.songs) add(s);
+            for (const Song& s : found.songs) add(s);
+            for (const Album& a : found.albums) albums.append(albumMap(a));
+          } else {
+            const auto found = api.search({.query = text.toStdString(), .album_count = 30, .song_count = 50});
+            for (const Song& s : found.songs) songs.append(trackMap(s, {}));
+            for (const Album& a : found.albums) albums.append(albumMap(a));
+          }
+          return QVariantMap{{"albums", albums}, {"songs", songs}};
+        },
+        [this, query](const QVariantMap& result) { emit searchLoaded(query, result); });
 }
 
-// ---- starred -------------------------------------------------------------------
+// ---- loads ---------------------------------------------------------------------
 
-void Library::whenReady(std::function<void()> call) {
-  if (Session::instance()->api())
-    call();
-  else
-    deferred_.append(std::move(call));
+void Library::fetch(std::function<void()> again, std::function<QVariantMap(Api&)> work,
+                    std::function<void(const QVariantMap&)> done) {
+  auto api = Session::instance()->api();
+  if (!api) {
+    // Still reconnecting (what is on screen came from the cache): ask once the session
+    // is ready.
+    deferred_.append(std::move(again));
+    return;
+  }
+  Session::async([this, api, work = std::move(work), done = std::move(done)] {
+    QVariantMap answer;
+    try {
+      answer = work(*api);
+    } catch (const std::exception& e) {
+      answer = {{"error", describe(e)}};
+    }
+    deliver(api, [this, answer, done] {
+      for (const char* key : {"albums", "songs", "tracks"}) absorbStars(answer.value(QLatin1String(key)).toList());
+      done(answer);
+    });
+  });
 }
 
 void Library::loadStarred() {
-  auto api = Session::instance()->api();
-  if (!api) {
-    whenReady([this] { loadStarred(); });
-    return;
-  }
-  Session::async([this, api] {
-    QVariantList albums, songs;
-    try {
-      const auto found = api->starred();
-      for (const Album& a : found.albums) albums.append(albumMap(a));
-      for (const Song& s : found.songs) songs.append(trackMap(s, {}));
-    } catch (const std::exception& e) {
-      report(e);
-      // Leave the lists empty.
-    }
-    deliver(api, [this, albums, songs] {
-      absorbStars(albums);
-      absorbStars(songs);
-      emit starredLoaded({{"albums", albums}, {"songs", songs}});
-    });
-  });
+  fetch([this] { loadStarred(); },
+        [](Api& api) {
+          QVariantList albums, songs;
+          const auto found = api.starred();
+          for (const Album& a : found.albums) albums.append(albumMap(a));
+          for (const Song& s : found.songs) songs.append(trackMap(s, {}));
+          return QVariantMap{{"albums", albums}, {"songs", songs}};
+        },
+        [this](const QVariantMap& result) { emit starredLoaded(result); });
 }
 
 // ---- artists -------------------------------------------------------------------
@@ -546,41 +542,26 @@ QVariantList creditedSongs(const std::vector<ArtistCredit>& credits) {
 }  // namespace
 
 void Library::loadArtist(const QString& id) {
-  auto api = Session::instance()->api();
-  if (!api) {
-    whenReady([this, id] { loadArtist(id); });
-    return;
-  }
   const bool detailed = Session::instance()->hasFeature(QStringLiteral("artistDetail"));
-  Session::async([this, api, id, detailed] {
-    try {
-      QVariantList albums, songs;
-      QString name, coverArt;
-      if (detailed) {
-        const auto detail = api->ext_artist(id.toStdString());
-        for (const Album& a : detail.albums) albums.append(albumMap(a));
-        songs = creditedSongs(detail.credits);
-        name = qs(detail.artist.name);
-        coverArt = qs(detail.artist.cover_art);
-      } else {
-        const auto artist = api->artist(id.toStdString());
-        for (const Album& a : artist.albums) albums.append(albumMap(a));
-        name = qs(artist.name);
-        coverArt = qs(artist.cover_art);
-      }
-      const QVariantMap map{{"id", id}, {"name", name}, {"albums", albums}, {"songs", songs}, {"coverArt", coverArt}};
-      deliver(api, [this, id, map, albums, songs] {
-        absorbStars(albums);
-        absorbStars(songs);
-        emit artistLoaded(id, map);
-      });
-    } catch (const std::exception& e) {
-      report(e);
-      deliver(api, [this, id] {
-        emit artistLoaded(id, {{"id", id}, {"name", QString()}, {"albums", QVariantList()}, {"songs", QVariantList()}});
-      });
-    }
-  });
+  fetch([this, id] { loadArtist(id); },
+        [id, detailed](Api& api) {
+          QVariantList albums, songs;
+          QString name, coverArt;
+          if (detailed) {
+            const auto detail = api.ext_artist(id.toStdString());
+            for (const Album& a : detail.albums) albums.append(albumMap(a));
+            songs = creditedSongs(detail.credits);
+            name = qs(detail.artist.name);
+            coverArt = qs(detail.artist.cover_art);
+          } else {
+            const auto artist = api.artist(id.toStdString());
+            for (const Album& a : artist.albums) albums.append(albumMap(a));
+            name = qs(artist.name);
+            coverArt = qs(artist.cover_art);
+          }
+          return QVariantMap{{"id", id}, {"name", name}, {"albums", albums}, {"songs", songs}, {"coverArt", coverArt}};
+        },
+        [this, id](const QVariantMap& artist) { emit artistLoaded(id, artist); });
 }
 
 // ---- playlists -----------------------------------------------------------------
@@ -589,15 +570,9 @@ namespace {
 
 QVariantMap playlistMap(const Playlist& p) {
   return {
-      {"id", qs(p.id)},       {"name", qs(p.name)},   {"songCount", p.song_count},
+      {"id", qs(p.id)},         {"name", qs(p.name)},   {"songCount", p.song_count},
       {"duration", p.duration}, {"owner", qs(p.owner)}, {"comment", qs(p.comment)},
   };
-}
-
-std::vector<std::string> toStd(const QStringList& ids) {
-  std::vector<std::string> out;
-  for (const QString& id : ids) out.push_back(id.toStdString());
-  return out;
 }
 
 }  // namespace
@@ -622,27 +597,16 @@ void Library::refreshPlaylists() {
 }
 
 void Library::loadPlaylist(const QString& id) {
-  auto api = Session::instance()->api();
-  if (!api) {
-    whenReady([this, id] { loadPlaylist(id); });
-    return;
-  }
-  Session::async([this, api, id] {
-    try {
-      const auto p = api->playlist(id.toStdString());
-      QVariantMap map = playlistMap(p);
-      QVariantList tracks;
-      for (const Song& s : p.songs) tracks.append(trackMap(s, {}));
-      map["tracks"] = tracks;
-      deliver(api, [this, id, map, tracks] {
-        absorbStars(tracks);
-        emit playlistLoaded(id, map);
-      });
-    } catch (const std::exception& e) {
-      report(e);
-      // The page keeps what it shows.
-    }
-  });
+  fetch([this, id] { loadPlaylist(id); },
+        [id](Api& api) {
+          const auto p = api.playlist(id.toStdString());
+          QVariantMap map = playlistMap(p);
+          QVariantList tracks;
+          for (const Song& s : p.songs) tracks.append(trackMap(s, {}));
+          map["tracks"] = tracks;
+          return map;
+        },
+        [this, id](const QVariantMap& playlist) { emit playlistLoaded(id, playlist); });
 }
 
 void Library::createPlaylist(const QString& name, const QStringList& songIds) {
@@ -747,7 +711,7 @@ QString names(const std::vector<ArtistRef>& artists) {
 QString arrangementLabel(const Arrangement& a) {
   if (a.name && !a.name->empty()) return qs(*a.name);
   if (a.is_implicit) return QStringLiteral("Original");
-  if (!a.kind.empty()) return qs(a.kind).left(1).toUpper() + qs(a.kind).mid(1);
+  if (!a.kind.empty()) return capitalized(qs(a.kind));
   return QStringLiteral("Arrangement");
 }
 
@@ -781,191 +745,146 @@ QVariantMap workMap(const Title& t) {
 }  // namespace
 
 void Library::loadWorks() {
-  auto api = Session::instance()->api();
-  if (!api) {
-    whenReady([this] { loadWorks(); });
-    return;
-  }
-  Session::async([this, api] {
-    QVariantList list;
-    try {
-      const int step = 500;
-      for (int offset = 0;; offset += step) {
-        const auto page = api->titles({}, {.limit = step, .offset = offset});
-        for (const Title& t : page.items) list.append(workMap(t));
-        if (page.items.empty() || offset + step >= page.total) break;
-      }
-    } catch (const std::exception& e) {
-      report(e);
-      // Leave what was read; the page shows it, or that there is nothing.
-    }
-    deliver(api, [this, list] { emit worksLoaded(list); });
-  });
+  fetch([this] { loadWorks(); },
+        [](Api& api) {
+          QVariantList list;
+          eachPage([&](const Paging& page) { return api.titles({}, page); },
+                   [&](const Title& t) { list.append(workMap(t)); });
+          return QVariantMap{{"items", list}};
+        },
+        [this](const QVariantMap& answer) {
+          emit worksLoaded(answer.value("items").toList(), answer.value("error").toString());
+        });
 }
 
 void Library::loadWork(const QString& id) {
-  auto api = Session::instance()->api();
-  if (!api) {
-    whenReady([this, id] { loadWork(id); });
-    return;
-  }
-  Session::async([this, api, id] {
-    QVariantMap map{{"id", id}};
-    QVariantList albums, songs;
-    try {
-      const auto detail = api->title(id.toStdString());
-      map = workMap(detail.title);
-      for (const Album& a : detail.albums) albums.append(albumMap(a));
-      for (const Song& s : detail.songs) songs.append(trackMap(s, {}));
-    } catch (const std::exception& e) {
-      report(e);
-    }
-    map["albums"] = albums;
-    map["songs"] = songs;
-    deliver(api, [this, id, map, albums, songs] {
-      absorbStars(albums);
-      absorbStars(songs);
-      emit workLoaded(id, map);
-    });
-  });
+  fetch([this, id] { loadWork(id); },
+        [id](Api& api) {
+          const auto detail = api.title(id.toStdString());
+          QVariantMap map = workMap(detail.title);
+          QVariantList albums, songs;
+          for (const Album& a : detail.albums) albums.append(albumMap(a));
+          for (const Song& s : detail.songs) songs.append(trackMap(s, {}));
+          map["albums"] = albums;
+          map["songs"] = songs;
+          return map;
+        },
+        [this, id](const QVariantMap& work) { emit workLoaded(id, work); });
 }
 
 void Library::loadCompositions() {
-  auto api = Session::instance()->api();
-  if (!api) {
-    whenReady([this] { loadCompositions(); });
-    return;
-  }
-  Session::async([this, api] {
-    QVariantList list;
-    try {
-      const int step = 500;
-      for (int offset = 0;; offset += step) {
-        const auto page = api->compositions({}, {.limit = step, .offset = offset});
-        for (const Composition& c : page.items)
-          list.append(QVariantMap{{"id", qs(c.id)}, {"name", qs(c.name)}, {"composers", names(c.composers)}});
-        if (page.items.empty() || offset + step >= page.total) break;
-      }
-    } catch (const std::exception& e) {
-      report(e);
-    }
-    deliver(api, [this, list] { emit compositionsLoaded(list); });
-  });
+  fetch([this] { loadCompositions(); },
+        [](Api& api) {
+          QVariantList list;
+          eachPage(
+              [&](const Paging& page) { return api.compositions({}, page); },
+              [&](const Composition& c) {
+                list.append(QVariantMap{{"id", qs(c.id)}, {"name", qs(c.name)}, {"composers", names(c.composers)}});
+              });
+          return QVariantMap{{"items", list}};
+        },
+        [this](const QVariantMap& answer) {
+          emit compositionsLoaded(answer.value("items").toList(), answer.value("error").toString());
+        });
 }
 
 void Library::loadComposition(const QString& id) {
-  auto api = Session::instance()->api();
-  if (!api) {
-    whenReady([this, id] { loadComposition(id); });
-    return;
-  }
-  Session::async([this, api, id] {
-    QVariantMap map{{"id", id}};
-    QVariantList songs;
-    try {
-      const auto detail = api->composition(id.toStdString());
-      map["name"] = qs(detail.composition.name);
-      map["composers"] = names(detail.composition.composers);
-      for (const ArrangementSongs& group : detail.arrangements)
-        for (const Song& s : group.songs) songs.append(trackMap(s, arrangementLabel(group.arrangement)));
-    } catch (const std::exception& e) {
-      report(e);
-    }
-    map["songs"] = songs;
-    deliver(api, [this, id, map, songs] {
-      absorbStars(songs);
-      emit compositionLoaded(id, map);
-    });
-  });
+  fetch([this, id] { loadComposition(id); },
+        [id](Api& api) {
+          const auto detail = api.composition(id.toStdString());
+          QVariantList songs;
+          for (const ArrangementSongs& group : detail.arrangements)
+            for (const Song& s : group.songs) songs.append(trackMap(s, arrangementLabel(group.arrangement)));
+          return QVariantMap{{"id", id},
+                             {"name", qs(detail.composition.name)},
+                             {"composers", names(detail.composition.composers)},
+                             {"songs", songs}};
+        },
+        [this, id](const QVariantMap& composition) { emit compositionLoaded(id, composition); });
 }
 
 void Library::loadVersions(const QString& songId) {
-  auto api = Session::instance()->api();
-  if (!api) {
-    whenReady([this, songId] { loadVersions(songId); });
-    return;
-  }
-  Session::async([this, api, songId] {
-    QVariantMap map;
-    QVariantList songs, compositions;
-    try {
-      const auto v = api->song_versions(songId.toStdString());
-      // Every song to list, with the badge on its row: its arrangement, or how a related
-      // song is related. The first time a song comes up wins.
-      struct Entry {
-        Song song;
-        QString badge, section;
-      };
-      std::vector<Entry> entries;
-      std::set<std::string> seen;
-      const auto add = [&](const Song& s, const QString& badge) {
-        if (seen.insert(s.id).second) entries.push_back({s, badge, QString()});
-      };
-      if (v.composition) {
-        map["compositionId"] = qs(v.composition->id);
-        map["compositionName"] = qs(v.composition->name);
-        map["composers"] = names(v.composition->composers);
-        // The composition lists every arrangement, the song's own included.
-        for (const ArrangementSongs& group : api->composition(v.composition->id).arrangements)
-          for (const Song& s : group.songs) add(s, arrangementBadge(group.arrangement));
-      }
-      add(v.song, QString());  // listed even when it has no composition
-      for (const RelatedItem& item : v.related) {
-        if (item.song) {
-          add(*item.song, relationLabel(item.relation));
-        } else if (item.composition) {
-          compositions.append(QVariantMap{{"id", qs(item.composition->id)},
-                                          {"name", qs(item.composition->name)},
-                                          {"relation", relationLabel(item.relation)}});
-        }
-      }
+  fetch([this, songId] { loadVersions(songId); },
+        [songId](Api& api) {
+          QVariantMap map;
+          QVariantList songs, compositions;
+          {
+            const auto v = api.song_versions(songId.toStdString());
+            // Every song to list, with the badge on its row: its arrangement, or how a related
+            // song is related. The first time a song comes up wins.
+            struct Entry {
+              Song song;
+              QString badge, section;
+            };
+            std::vector<Entry> entries;
+            std::set<std::string> seen;
+            const auto add = [&](const Song& s, const QString& badge) {
+              if (seen.insert(s.id).second) entries.push_back({s, badge, QString()});
+            };
+            if (v.composition) {
+              map["compositionId"] = qs(v.composition->id);
+              map["compositionName"] = qs(v.composition->name);
+              map["composers"] = names(v.composition->composers);
+              // The composition lists every arrangement, the song's own included.
+              for (const ArrangementSongs& group : api.composition(v.composition->id).arrangements)
+                for (const Song& s : group.songs) add(s, arrangementBadge(group.arrangement));
+            }
+            add(v.song, QString());  // listed even when it has no composition
+            for (const RelatedItem& item : v.related) {
+              if (item.song) {
+                add(*item.song, relationLabel(item.relation));
+              } else if (item.composition) {
+                compositions.append(QVariantMap{{"id", qs(item.composition->id)},
+                                                {"name", qs(item.composition->name)},
+                                                {"relation", relationLabel(item.relation)}});
+              }
+            }
 
-      // Sections are works (作品); a song in none falls under its album.
-      std::map<std::string, QString> workNames;
-      for (const Entry& e : entries)
-        for (const std::string& t : e.song.title_ids)
-          if (!workNames.count(t)) {
-            try {
-              workNames[t] = qs(api->title(t).title.name);
-            } catch (const Error& err) {
-              if (err.offline()) throw;
-              workNames[t] = QString();
+            // Sections are works (作品); a song in none falls under its album.
+            std::map<std::string, QString> workNames;
+            for (const Entry& e : entries)
+              for (const std::string& t : e.song.title_ids)
+                if (!workNames.count(t)) {
+                  try {
+                    workNames[t] = qs(api.title(t).title.name);
+                  } catch (const Error& err) {
+                    if (err.offline()) throw;
+                    workNames[t] = QString();
+                  }
+                }
+            const auto sectionOf = [&](const Song& s) {
+              for (const std::string& t : s.title_ids)
+                if (const auto it = workNames.find(t); it != workNames.end() && !it->second.isEmpty())
+                  return it->second;
+              return qs(s.album);
+            };
+            std::map<QString, int> earliest;  // section -> its earliest year
+            for (Entry& e : entries) {
+              e.section = sectionOf(e.song);
+              const int year = e.song.year.value_or(9999);
+              if (const auto [it, fresh] = earliest.emplace(e.section, year); !fresh)
+                it->second = std::min(it->second, year);
+            }
+            // The song's own work first, the rest by release; the song leads its section.
+            const QString own = sectionOf(v.song);
+            const auto key = [&](const Entry& e) {
+              return std::make_tuple(e.section != own, earliest[e.section], e.section, e.song.id != v.song.id,
+                                     e.song.year.value_or(9999), qs(e.song.album), e.song.disc_number.value_or(0),
+                                     e.song.track.value_or(0));
+            };
+            std::stable_sort(entries.begin(), entries.end(),
+                             [&](const Entry& a, const Entry& b) { return key(a) < key(b); });
+            for (const Entry& e : entries) {
+              QVariantMap track = trackMap(e.song, e.section);
+              track["badge"] = e.badge;
+              songs.append(track);
             }
           }
-      const auto sectionOf = [&](const Song& s) {
-        for (const std::string& t : s.title_ids)
-          if (const auto it = workNames.find(t); it != workNames.end() && !it->second.isEmpty()) return it->second;
-        return qs(s.album);
-      };
-      std::map<QString, int> earliest;  // section -> its earliest year
-      for (Entry& e : entries) {
-        e.section = sectionOf(e.song);
-        const int year = e.song.year.value_or(9999);
-        if (const auto [it, fresh] = earliest.emplace(e.section, year); !fresh) it->second = std::min(it->second, year);
-      }
-      // The song's own work first, the rest by release; the song leads its section.
-      const QString own = sectionOf(v.song);
-      const auto key = [&](const Entry& e) {
-        return std::make_tuple(e.section != own, earliest[e.section], e.section, e.song.id != v.song.id,
-                               e.song.year.value_or(9999), qs(e.song.album), e.song.disc_number.value_or(0),
-                               e.song.track.value_or(0));
-      };
-      std::stable_sort(entries.begin(), entries.end(), [&](const Entry& a, const Entry& b) { return key(a) < key(b); });
-      for (const Entry& e : entries) {
-        QVariantMap track = trackMap(e.song, e.section);
-        track["badge"] = e.badge;
-        songs.append(track);
-      }
-    } catch (const std::exception& e) {
-      report(e);
-    }
-    map["songs"] = songs;
-    map["compositions"] = compositions;
-    deliver(api, [this, songId, map, songs] {
-      absorbStars(songs);
-      emit versionsLoaded(songId, map);
-    });
-  });
+          map["songs"] = songs;
+          map["compositions"] = compositions;
+          return map;
+        },
+        [this, songId](const QVariantMap& versions) { emit versionsLoaded(songId, versions); });
 }
 
 // ---- song details ----
@@ -1019,8 +938,6 @@ QString sizeText(int64_t bytes) {
   return c.toString(bytes / (1024.0 * 1024.0), 'f', 1) + QStringLiteral(" MB");
 }
 
-QString capitalized(const QString& s) { return s.left(1).toUpper() + s.mid(1); }
-
 QString roleLabel(const Contributor& c) {
   if (c.role == "performer") return c.sub_role.empty() ? QStringLiteral("Performer") : capitalized(qs(c.sub_role));
   if (!c.sub_role.empty()) return capitalized(qs(c.role)) + " (" + qs(c.sub_role) + ")";
@@ -1030,12 +947,11 @@ QString roleLabel(const Contributor& c) {
 QString gainText(const std::optional<double>& gain, const std::optional<double>& peak) {
   if (!gain && !peak) return {};
   QStringList parts;
-  if (gain) parts << (*gain > 0 ? QStringLiteral("+") : QString()) + QString::number(*gain, 'f', 2) + QStringLiteral(" dB");
+  if (gain)
+    parts << (*gain > 0 ? QStringLiteral("+") : QString()) + QString::number(*gain, 'f', 2) + QStringLiteral(" dB");
   if (peak) parts << QStringLiteral("peak ") + QString::number(*peak, 'f', 3);
   return parts.join(QStringLiteral(" · "));
 }
-
-bool estimated(const std::string& provenance) { return provenance == "rule" || provenance == "llm"; }
 
 // Where a link came from, in a few words: "Tag", "Manual", or for an estimate what it
 // rests on, how sure it is and the rule that made it.
@@ -1068,17 +984,19 @@ QVariantList songSections(const Song& s, const QVariantMap& albumNav, const QVar
   addRow(rows, QStringLiteral("Title"), qs(s.title));
   QVariantList artists = artistItems(s.artists);
   if (artists.isEmpty()) {
-    const QString name = qs(s.display_artist.empty() ? s.artist : s.display_artist);
+    const QString name = shownArtist(s);
     if (!name.isEmpty())
-      artists.append(s.artist_id.empty() ? textItem(name) : navItem(name, artistNav({s.artist_id, name.toStdString()})));
+      artists.append(s.artist_id.empty() ? textItem(name)
+                                         : navItem(name, artistNav({s.artist_id, name.toStdString()})));
   }
   if (!artists.isEmpty()) rows.append(rowOf(QStringLiteral("Artist"), artists));
   if (!s.album.empty())
-    rows.append(rowOf(QStringLiteral("Album"),
-                      {albumNav.isEmpty() ? textItem(qs(s.album)) : navItem(qs(s.album), albumNav)}));
+    rows.append(
+        rowOf(QStringLiteral("Album"), {albumNav.isEmpty() ? textItem(qs(s.album)) : navItem(qs(s.album), albumNav)}));
   rows.append(virtualAlbums);
   QVariantList albumArtists = artistItems(s.album_artists);
-  if (albumArtists.isEmpty() && !s.display_album_artist.empty()) albumArtists.append(textItem(qs(s.display_album_artist)));
+  if (albumArtists.isEmpty() && !s.display_album_artist.empty())
+    albumArtists.append(textItem(qs(s.display_album_artist)));
   if (!albumArtists.isEmpty()) rows.append(rowOf(QStringLiteral("Album artist"), albumArtists));
   QStringList position;
   if (s.disc_number) position << QStringLiteral("Disc %1").arg(*s.disc_number);
@@ -1104,7 +1022,7 @@ QVariantList songSections(const Song& s, const QVariantMap& albumNav, const QVar
     const QString label = roleLabel(c);
     if (!people.contains(label)) labels << label;
     people[label].append(c.artist.id.empty() ? textItem(qs(c.artist.name))
-                                              : navItem(qs(c.artist.name), artistNav(c.artist)));
+                                             : navItem(qs(c.artist.name), artistNav(c.artist)));
   }
   for (const QString& label : labels) rows.append(rowOf(label, people[label]));
   if (!people.contains(QStringLiteral("Composer"))) addRow(rows, QStringLiteral("Composer"), qs(s.display_composer));
@@ -1115,7 +1033,8 @@ QVariantList songSections(const Song& s, const QVariantMap& albumNav, const QVar
   addRow(rows, QStringLiteral("Last played"), localTime(s.played.value_or("")));
   addRow(rows, QStringLiteral("Starred"), localTime(s.starred.value_or("")));
   if (s.user_rating && *s.user_rating > 0)
-    addRow(rows, QStringLiteral("Rating"), QString(*s.user_rating, QChar(0x2605)) + QString(5 - *s.user_rating, QChar(0x2606)));
+    addRow(rows, QStringLiteral("Rating"),
+           QString(*s.user_rating, QChar(0x2605)) + QString(5 - *s.user_rating, QChar(0x2606)));
   addSection(sections, QStringLiteral("Listening"), rows);
   return sections;
 }
@@ -1129,7 +1048,7 @@ QVariantList fileRows(const Song& s) {
   if (s.sampling_rate && *s.sampling_rate > 0)
     format << QString::number(*s.sampling_rate / 1000.0, 'g', 4) + QStringLiteral(" kHz");
   if (s.channel_count && *s.channel_count > 0)
-    format << (*s.channel_count == 1 ? QStringLiteral("Mono")
+    format << (*s.channel_count == 1   ? QStringLiteral("Mono")
                : *s.channel_count == 2 ? QStringLiteral("Stereo")
                                        : QStringLiteral("%1 channels").arg(*s.channel_count));
   if (s.bit_rate && *s.bit_rate > 0) format << QStringLiteral("%1 kbps").arg(*s.bit_rate);
@@ -1145,269 +1064,248 @@ QVariantList fileRows(const Song& s) {
 }  // namespace
 
 void Library::loadSong(const QString& id) {
-  auto api = Session::instance()->api();
-  if (!api) {
-    whenReady([this, id] { loadSong(id); });
-    return;
-  }
   const bool eos = Session::instance()->eosFeatures();
   const bool detailed = Session::instance()->hasFeature(QStringLiteral("songDetail"));
-  Session::async([this, api, id, eos, detailed] {
-    QVariantMap map{{"id", id}};
-    try {
-      SongDetail d;
-      if (detailed)
-        d = api->song_detail(id.toStdString());
-      else
-        d.song = eos ? api->ext_song(id.toStdString()) : api->song(id.toStdString());
-      const Song& s = d.song;
+  fetch([this, id] { loadSong(id); },
+        [id, eos, detailed](Api& api) {
+          QVariantMap map{{"id", id}};
+          {
+            SongDetail d;
+            if (detailed)
+              d = api.song_detail(id.toStdString());
+            else
+              d.song = eos ? api.ext_song(id.toStdString()) : api.song(id.toStdString());
+            const Song& s = d.song;
 
-      map["title"] = qs(s.title);
-      map["artist"] = qs(s.display_artist.empty() ? s.artist : s.display_artist);
-      map["album"] = qs(s.album);
-      map["albumId"] = qs(s.album_id);
-      map["coverArt"] = qs(s.cover_art);
-      map["duration"] = s.duration;
-      map["track"] = trackMap(s, QString());
+            map["title"] = qs(s.title);
+            map["artist"] = shownArtist(s);
+            map["album"] = qs(s.album);
+            map["albumId"] = qs(s.album_id);
+            map["coverArt"] = qs(s.cover_art);
+            map["duration"] = s.duration;
+            map["track"] = trackMap(s, QString());
 
-      QVariantMap albumNav;
-      if (detailed)
-        albumNav = {{"page", "album"}, {"album", albumMap(d.album)}};
-      else if (!s.album_id.empty())
-        albumNav = {{"page", "album"},
-                    {"album", QVariantMap{{"id", qs(s.album_id)}, {"title", qs(s.album)}, {"artist", QString()},
-                                          {"year", 0}, {"kind", "physical"}, {"coverArt", qs(s.cover_art)}}}};
-      // Each virtual album the song is on, with its place there and where that came from.
-      QVariantList virtualAlbums;
-      for (const SongDetail::VirtualAlbumLink& v : d.virtual_albums) {
-        QStringList about;
-        if (v.disc_number) about << QStringLiteral("Disc %1").arg(*v.disc_number);
-        if (v.track_number) about << QStringLiteral("Track %1").arg(*v.track_number);
-        about << linkNote(v.link);
-        virtualAlbums.append(rowOf(QStringLiteral("Virtual album"),
-                                   {navItem(qs(v.album.name), QVariantMap{{"page", "album"}, {"album", albumMap(v.album)}})},
-                                   about.join(QStringLiteral(" · ")), estimated(v.link.provenance)));
-      }
-      QVariantList sections = songSections(s, albumNav, virtualAlbums);
+            QVariantMap albumNav;
+            if (detailed)
+              albumNav = {{"page", "album"}, {"album", albumMap(d.album)}};
+            else if (!s.album_id.empty())
+              albumNav = {{"page", "album"},
+                          {"album", QVariantMap{{"id", qs(s.album_id)},
+                                                {"title", qs(s.album)},
+                                                {"artist", QString()},
+                                                {"year", 0},
+                                                {"kind", "physical"},
+                                                {"coverArt", qs(s.cover_art)}}}};
+            // Each virtual album the song is on, with its place there and where that came from.
+            QVariantList virtualAlbums;
+            for (const SongDetail::VirtualAlbumLink& v : d.virtual_albums) {
+              QStringList about;
+              if (v.disc_number) about << QStringLiteral("Disc %1").arg(*v.disc_number);
+              if (v.track_number) about << QStringLiteral("Track %1").arg(*v.track_number);
+              about << linkNote(v.link);
+              virtualAlbums.append(
+                  rowOf(QStringLiteral("Virtual album"),
+                        {navItem(qs(v.album.name), QVariantMap{{"page", "album"}, {"album", albumMap(v.album)}})},
+                        about.join(QStringLiteral(" · ")), estimated(v.link.provenance)));
+            }
+            QVariantList sections = songSections(s, albumNav, virtualAlbums);
 
-      // What the music is: composition, arrangement, works. Only an eos server knows.
-      QVariantList music;
-      if (d.composition) {
-        const QVariantMap nav{{"page", "composition"},
-                              {"composition", QVariantMap{{"id", qs(d.composition->id)}, {"name", qs(d.composition->name)}}}};
-        const bool guess = d.arrangement_link && estimated(d.arrangement_link->provenance);
-        music.append(rowOf(QStringLiteral("Composition"), {navItem(qs(d.composition->name), nav)},
-                           d.arrangement_link ? linkNote(*d.arrangement_link) : QString(), guess));
-        if (d.arrangement_link && d.arrangement_link->origin_ref && d.arrangement_link->origin_ref->starts_with("http"))
-          music.append(rowOf(QStringLiteral("Source"), {urlItem(qs(*d.arrangement_link->origin_ref),
-                                                                qs(*d.arrangement_link->origin_ref))}));
-        const QVariantList composers = artistItems(d.composition->composers);
-        if (!composers.isEmpty())
-          music.append(rowOf(QStringLiteral("Composed by"), composers, provenanceNote(d.composition->provenance),
-                             estimated(d.composition->provenance)));
-        if (d.composition->music_brainz_work_id && !d.composition->music_brainz_work_id->empty())
-          music.append(rowOf(QStringLiteral("MusicBrainz work"),
-                             {urlItem(qs(*d.composition->music_brainz_work_id),
-                                      "https://musicbrainz.org/work/" + qs(*d.composition->music_brainz_work_id))}));
-      }
-      if (d.arrangement) {
-        music.append(rowOf(QStringLiteral("Arrangement"), {textItem(arrangementLabel(*d.arrangement))},
-                           provenanceNote(d.arrangement->provenance), estimated(d.arrangement->provenance)));
-        const QVariantList arrangers = artistItems(d.arrangement->arrangers);
-        if (!arrangers.isEmpty()) music.append(rowOf(QStringLiteral("Arranged by"), arrangers));
-      }
-      for (const SongDetail::TitleLink& t : d.titles) {
-        QStringList about;
-        if (t.title.kind && !t.title.kind->empty()) about << capitalized(qs(*t.title.kind));
-        if (t.title.year && *t.title.year > 0) about << QString::number(*t.title.year);
-        about << linkNote(t.link);
-        const QVariantMap nav{{"page", "work"}, {"work", QVariantMap{{"id", qs(t.title.id)}, {"name", qs(t.title.name)}}}};
-        music.append(rowOf(QStringLiteral("Work"), {navItem(qs(t.title.name), nav)}, about.join(QStringLiteral(" · ")),
-                           estimated(t.link.provenance)));
-      }
-      if (s.performance_kind) addRow(music, QStringLiteral("Performance"), capitalized(qs(*s.performance_kind)));
-      if (s.recorded_date) addRow(music, QStringLiteral("Recorded"), qs(*s.recorded_date));
-      if (!music.isEmpty())
-        sections.insert(qMin<qsizetype>(2, sections.size()), QVariantMap{{"title", "Music"}, {"rows", music}});
+            // What the music is: composition, arrangement, works. Only an eos server knows.
+            QVariantList music;
+            if (d.composition) {
+              const QVariantMap nav{
+                  {"page", "composition"},
+                  {"composition", QVariantMap{{"id", qs(d.composition->id)}, {"name", qs(d.composition->name)}}}};
+              const bool guess = d.arrangement_link && estimated(d.arrangement_link->provenance);
+              music.append(rowOf(QStringLiteral("Composition"), {navItem(qs(d.composition->name), nav)},
+                                 d.arrangement_link ? linkNote(*d.arrangement_link) : QString(), guess));
+              if (d.arrangement_link && d.arrangement_link->origin_ref &&
+                  d.arrangement_link->origin_ref->starts_with("http"))
+                music.append(rowOf(QStringLiteral("Source"), {urlItem(qs(*d.arrangement_link->origin_ref),
+                                                                      qs(*d.arrangement_link->origin_ref))}));
+              const QVariantList composers = artistItems(d.composition->composers);
+              if (!composers.isEmpty())
+                music.append(rowOf(QStringLiteral("Composed by"), composers, provenanceNote(d.composition->provenance),
+                                   estimated(d.composition->provenance)));
+              if (d.composition->music_brainz_work_id && !d.composition->music_brainz_work_id->empty())
+                music.append(
+                    rowOf(QStringLiteral("MusicBrainz work"),
+                          {urlItem(qs(*d.composition->music_brainz_work_id),
+                                   "https://musicbrainz.org/work/" + qs(*d.composition->music_brainz_work_id))}));
+            }
+            if (d.arrangement) {
+              music.append(rowOf(QStringLiteral("Arrangement"), {textItem(arrangementLabel(*d.arrangement))},
+                                 provenanceNote(d.arrangement->provenance), estimated(d.arrangement->provenance)));
+              const QVariantList arrangers = artistItems(d.arrangement->arrangers);
+              if (!arrangers.isEmpty()) music.append(rowOf(QStringLiteral("Arranged by"), arrangers));
+            }
+            for (const SongDetail::TitleLink& t : d.titles) {
+              QStringList about;
+              if (t.title.kind && !t.title.kind->empty()) about << capitalized(qs(*t.title.kind));
+              if (t.title.year && *t.title.year > 0) about << QString::number(*t.title.year);
+              about << linkNote(t.link);
+              const QVariantMap nav{{"page", "work"},
+                                    {"work", QVariantMap{{"id", qs(t.title.id)}, {"name", qs(t.title.name)}}}};
+              music.append(rowOf(QStringLiteral("Work"), {navItem(qs(t.title.name), nav)},
+                                 about.join(QStringLiteral(" · ")), estimated(t.link.provenance)));
+            }
+            if (s.performance_kind) addRow(music, QStringLiteral("Performance"), capitalized(qs(*s.performance_kind)));
+            if (s.recorded_date) addRow(music, QStringLiteral("Recorded"), qs(*s.recorded_date));
+            if (!music.isEmpty())
+              sections.insert(qMin<qsizetype>(2, sections.size()), QVariantMap{{"title", "Music"}, {"rows", music}});
 
-      QVariantList file = fileRows(s);
-      const QString path = detailed ? qs(d.file.path) : qs(s.path);
-      addRow(file, QStringLiteral("Path"), path);
-      if (detailed) {
-        addRow(file, QStringLiteral("Library"), qs(d.file.library));
-        addRow(file, QStringLiteral("Added"), localTime(d.file.added));
-        addRow(file, QStringLiteral("File changed"), localTime(d.file.modified));
-        addRow(file, QStringLiteral("Cover in file"), d.file.has_embedded_art ? QStringLiteral("Yes") : QStringLiteral("No"));
-        addRow(file, QStringLiteral("Audio MD5"), qs(d.file.audio_md5.value_or("")));
-        if (d.file.music_brainz_recording_id && !d.file.music_brainz_recording_id->empty())
-          file.append(rowOf(QStringLiteral("MusicBrainz recording"),
-                            {urlItem(qs(*d.file.music_brainz_recording_id),
-                                     "https://musicbrainz.org/recording/" + qs(*d.file.music_brainz_recording_id))}));
-      } else {
-        addRow(file, QStringLiteral("Added"), localTime(s.created));
-        if (!s.music_brainz_id.empty())
-          file.append(rowOf(QStringLiteral("MusicBrainz recording"),
-                            {urlItem(qs(s.music_brainz_id), "https://musicbrainz.org/recording/" + qs(s.music_brainz_id))}));
-      }
-      addRow(file, QStringLiteral("ID"), qs(s.id));
-      addSection(sections, QStringLiteral("File"), file);
+            QVariantList file = fileRows(s);
+            const QString path = detailed ? qs(d.file.path) : qs(s.path);
+            addRow(file, QStringLiteral("Path"), path);
+            if (detailed) {
+              addRow(file, QStringLiteral("Library"), qs(d.file.library));
+              addRow(file, QStringLiteral("Added"), localTime(d.file.added));
+              addRow(file, QStringLiteral("File changed"), localTime(d.file.modified));
+              addRow(file, QStringLiteral("Cover in file"),
+                     d.file.has_embedded_art ? QStringLiteral("Yes") : QStringLiteral("No"));
+              addRow(file, QStringLiteral("Audio MD5"), qs(d.file.audio_md5.value_or("")));
+              if (d.file.music_brainz_recording_id && !d.file.music_brainz_recording_id->empty())
+                file.append(
+                    rowOf(QStringLiteral("MusicBrainz recording"),
+                          {urlItem(qs(*d.file.music_brainz_recording_id),
+                                   "https://musicbrainz.org/recording/" + qs(*d.file.music_brainz_recording_id))}));
+            } else {
+              addRow(file, QStringLiteral("Added"), localTime(s.created));
+              if (!s.music_brainz_id.empty())
+                file.append(rowOf(
+                    QStringLiteral("MusicBrainz recording"),
+                    {urlItem(qs(s.music_brainz_id), "https://musicbrainz.org/recording/" + qs(s.music_brainz_id))}));
+            }
+            addRow(file, QStringLiteral("ID"), qs(s.id));
+            addSection(sections, QStringLiteral("File"), file);
 
-      QVariantList tags;
-      for (const SongTag& t : d.tags) {
-        QStringList values;
-        for (const std::string& v : t.values) values << qs(v);
-        addRow(tags, qs(t.key), values.join(QStringLiteral("; ")));
-      }
-      addSection(sections, QStringLiteral("Tags"), tags);
+            QVariantList tags;
+            for (const SongTag& t : d.tags) {
+              QStringList values;
+              for (const std::string& v : t.values) values << qs(v);
+              addRow(tags, qs(t.key), values.join(QStringLiteral("; ")));
+            }
+            addSection(sections, QStringLiteral("Tags"), tags);
 
-      map["sections"] = sections;
-    } catch (const std::exception& e) {
-      map["error"] = describe(e);
-    }
-    deliver(api, [this, id, map] {
-      if (map.contains("track")) absorbStars({map["track"]});
-      emit songLoaded(id, map);
-    });
-  });
+            map["sections"] = sections;
+          }
+          return map;
+        },
+        [this, id](const QVariantMap& song) {
+          if (song.contains("track")) absorbStars({song["track"]});
+          emit songLoaded(id, song);
+        });
 }
 
 void Library::loadFolders() {
-  auto api = Session::instance()->api();
-  if (!api) {
-    whenReady([this] { loadFolders(); });
-    return;
-  }
-  Session::async([this, api] {
-    QVariantList list;
-    try {
-      for (const Folder& f : api->folders()) {
-        list.append(QVariantMap{
-            {"id", qs(f.id)},
-            {"name", qs(f.name)},
-            {"parentId", qs(f.parent_id.value_or(""))},
-            {"sortOrder", f.sort_order.value_or(0)},
-            {"albumCount", f.album_count},
-            {"childCount", f.child_count},
+  fetch([this] { loadFolders(); },
+        [](Api& api) {
+          QVariantList list;
+          for (const Folder& f : api.folders()) {
+            list.append(QVariantMap{
+                {"id", qs(f.id)},
+                {"name", qs(f.name)},
+                {"parentId", qs(f.parent_id.value_or(""))},
+                {"sortOrder", f.sort_order.value_or(0)},
+                {"albumCount", f.album_count},
+                {"childCount", f.child_count},
+            });
+          }
+          return QVariantMap{{"items", list}};
+        },
+        [this](const QVariantMap& answer) {
+          emit foldersLoaded(answer.value("items").toList(), answer.value("error").toString());
         });
-      }
-    } catch (const std::exception& e) {
-      report(e);
-    }
-    deliver(api, [this, list] { emit foldersLoaded(list); });
-  });
 }
 
 void Library::loadFolder(const QString& id) {
-  auto api = Session::instance()->api();
-  if (!api) {
-    whenReady([this, id] { loadFolder(id); });
-    return;
-  }
-  Session::async([this, api, id] {
-    QVariantMap map{{"id", id}};
-    QVariantList albums;
-    try {
-      const auto detail = api->folder(id.toStdString());
-      map["name"] = qs(detail.folder.name);
-      for (const Album& a : detail.albums) albums.append(albumMap(a));
-    } catch (const std::exception& e) {
-      report(e);
-    }
-    map["albums"] = albums;
-    deliver(api, [this, id, map, albums] {
-      absorbStars(albums);
-      emit folderLoaded(id, map);
-    });
-  });
+  fetch([this, id] { loadFolder(id); },
+        [id](Api& api) {
+          const auto detail = api.folder(id.toStdString());
+          QVariantList albums;
+          for (const Album& a : detail.albums) albums.append(albumMap(a));
+          return QVariantMap{{"id", id}, {"name", qs(detail.folder.name)}, {"albums", albums}};
+        },
+        [this, id](const QVariantMap& folder) { emit folderLoaded(id, folder); });
 }
 
 // ---- eos: the graph of related songs ----------------------------------------------
 
 namespace {
 
-QString capitalised(const std::string& s) {
-  const QString q = qs(s);
-  return q.left(1).toUpper() + q.mid(1);
-}
-
 QString edgeLabel(const GraphEdge& e) {
   if (e.type == "performance") {
     if (e.arrangement_name && !e.arrangement_name->empty()) return qs(*e.arrangement_name);
-    return e.is_original ? QStringLiteral("Original") : capitalised(e.arrangement_kind.value_or("arrangement"));
+    return e.is_original ? QStringLiteral("Original") : capitalized(qs(e.arrangement_kind.value_or("arrangement")));
   }
-  if (e.type == "credit") return capitalised(e.role.value_or(""));
+  if (e.type == "credit") return capitalized(qs(e.role.value_or("")));
   if (e.type == "similar") return e.score ? QString::number(*e.score, 'f', 2) : QString();
-  if (e.directed) return capitalised(e.type);  // medley, quote, derivative, cover, related
+  if (e.directed) return capitalized(qs(e.type));  // medley, quote, derivative, cover, related
   return {};
 }
 
 }  // namespace
 
 void Library::loadGraph(const QString& seed, const QString& mode) {
-  auto api = Session::instance()->api();
-  if (!api) {
-    whenReady([this, seed, mode] { loadGraph(seed, mode); });
-    return;
-  }
-  Session::async([this, api, seed, mode] {
-    GraphQuery q{.seed = seed.toStdString()};
-    if (mode == "similar") {
-      q.depth = 1;
-      q.include = {"similar"};
-      q.similar_k = 10;
-    } else {
-      q.depth = 2;
-      q.include = {"composition", "relation", "title"};
-      q.limit = 120;
-      // "sure": tags, people, and what an outside database (MusicBrainz) states; name and
-      // audio matches are left out.
-      if (mode == "sure") q.origins = std::vector<std::string>{"external", "tag", "manual"};
-    }
-    QVariantMap map;
-    QVariantList nodes, edges, songs;
-    try {
-      const Graph g = api->graph(q);
-      for (const GraphNode& n : g.nodes) {
-        QVariantMap node{{"id", qs(n.id)},       {"type", qs(n.type)},          {"label", qs(n.label)},
-                         {"distance", n.distance}, {"degree", n.degree},          {"expanded", n.expanded},
-                         {"itemId", qs(n.id.substr(n.id.find(':') + 1))}};
-        if (n.song) {
-          const QVariantMap track = trackMap(*n.song, QString());
-          node["track"] = track;
-          node["subtitle"] = track["album"].toString();
-          songs.append(track);
-        } else if (n.composition) {
-          node["subtitle"] = names(n.composition->composers);
-        } else if (n.title) {
-          QStringList parts;
-          if (n.title->kind) parts << capitalised(*n.title->kind);
-          if (n.title->year) parts << QString::number(*n.title->year);
-          node["subtitle"] = parts.join(QStringLiteral(" · "));
-        } else if (n.album) {
-          node["subtitle"] = qs(n.album->display_artist.empty() ? n.album->artist : n.album->display_artist);
-        }
-        nodes.append(node);
-      }
-      for (const GraphEdge& e : g.edges) {
-        edges.append(QVariantMap{{"from", qs(e.from)},
-                                 {"to", qs(e.to)},
-                                 {"type", qs(e.type)},
-                                 {"label", edgeLabel(e)},
-                                 {"score", e.score.value_or(0.0)},
-                                 {"directed", e.directed},
-                                 {"estimated", e.provenance == "rule" || e.provenance == "llm"}});
-      }
-      map["truncated"] = g.truncated;
-    } catch (const Error& e) {
-      map["error"] = describe(e);
-    } catch (const std::exception& e) {
-      map["error"] = QString::fromUtf8(e.what());
-    }
-    map["nodes"] = nodes;
-    map["edges"] = edges;
-    deliver(api, [this, seed, mode, map, songs] {
-      absorbStars(songs);
-      emit graphLoaded(seed, mode, map);
-    });
-  });
+  fetch([this, seed, mode] { loadGraph(seed, mode); },
+        [seed, mode](Api& api) {
+          GraphQuery q{.seed = seed.toStdString()};
+          if (mode == "similar") {
+            q.depth = 1;
+            q.include = {"similar"};
+            q.similar_k = 10;
+          } else {
+            q.depth = 2;
+            q.include = {"composition", "relation", "title"};
+            q.limit = 120;
+            // "sure": tags, people, and what an outside database (MusicBrainz) states; name and
+            // audio matches are left out.
+            if (mode == "sure") q.origins = std::vector<std::string>{"external", "tag", "manual"};
+          }
+          QVariantMap map;
+          QVariantList nodes, edges, songs;
+          {
+            const Graph g = api.graph(q);
+            for (const GraphNode& n : g.nodes) {
+              QVariantMap node{{"id", qs(n.id)},
+                               {"type", qs(n.type)},
+                               {"label", qs(n.label)},
+                               {"distance", n.distance},
+                               {"degree", n.degree},
+                               {"expanded", n.expanded},
+                               {"itemId", qs(n.id.substr(n.id.find(':') + 1))}};
+              if (n.song) {
+                const QVariantMap track = trackMap(*n.song, QString());
+                node["track"] = track;
+                node["subtitle"] = track["album"].toString();
+                songs.append(track);
+              } else if (n.composition) {
+                node["subtitle"] = names(n.composition->composers);
+              } else if (n.title) {
+                QStringList parts;
+                if (n.title->kind) parts << capitalized(qs(*n.title->kind));
+                if (n.title->year) parts << QString::number(*n.title->year);
+                node["subtitle"] = parts.join(QStringLiteral(" · "));
+              } else if (n.album) {
+                node["subtitle"] = shownArtist(*n.album);
+              }
+              nodes.append(node);
+            }
+            for (const GraphEdge& e : g.edges) {
+              edges.append(QVariantMap{{"from", qs(e.from)},
+                                       {"to", qs(e.to)},
+                                       {"type", qs(e.type)},
+                                       {"label", edgeLabel(e)},
+                                       {"score", e.score.value_or(0.0)},
+                                       {"directed", e.directed},
+                                       {"estimated", estimated(e.provenance)}});
+            }
+            map["truncated"] = g.truncated;
+          }
+          map["nodes"] = nodes;
+          map["edges"] = edges;
+          map["songs"] = songs;  // for their stars
+          return map;
+        },
+        [this, seed, mode](const QVariantMap& graph) { emit graphLoaded(seed, mode, graph); });
 }

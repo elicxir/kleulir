@@ -77,12 +77,15 @@ QtObject {
 
     // ---- playback ----------------------------------------------------------
 
-    // Starts the current queue entry from the top.
-    function start() {
+    // What Audio is told about an entry (for the system's display, and the gain).
+    function metaOf(e) {
+        return { title: e.title, artist: e.artist, album: e.album, coverArt: e.coverArt, gain: e.gain }
+    }
+
+    // Loads the current queue entry into the audio player at `position` and plays it.
+    function load() {
         resumePending = false
         stalled = false
-        retriedAt = -1
-        position = 0
         if (currentIndex < 0 || currentIndex >= queue.count) {
             playing = false
             Audio.stop()
@@ -90,13 +93,18 @@ QtObject {
         }
         playing = true
         const e = queue.get(currentIndex)
-        if (!Audio.play(e.trackId, 0, false, {
-            title: e.title, artist: e.artist, album: e.album, coverArt: e.coverArt, gain: e.gain
-        })) {
+        if (!Audio.play(e.trackId, position, false, metaOf(e))) {
             hold()
             return
         }
         syncNext()
+    }
+
+    // Starts the current queue entry from the top.
+    function start() {
+        retriedAt = -1
+        position = 0
+        load()
     }
 
     // ---- interruptions -----------------------------------------------------
@@ -141,9 +149,7 @@ QtObject {
             return
         }
         const e = queue.get(index)
-        Audio.setNext(e.trackId, {
-            title: e.title, artist: e.artist, album: e.album, coverArt: e.coverArt, gain: e.gain
-        })
+        Audio.setNext(e.trackId, metaOf(e))
     }
 
     function toggle() {
@@ -163,10 +169,18 @@ QtObject {
         } else if (repeat === "all" && queue.count > 0) {
             jump(0)
         } else {
-            playing = false
-            position = 0
-            Audio.stop()
+            unload()
         }
+    }
+
+    // Stops and lets go of the track in the audio player. The current entry stays
+    // current, at its start: Play loads it again (resumePending).
+    function unload() {
+        playing = false
+        position = 0
+        stalled = false
+        Audio.stop()
+        resumePending = currentIndex >= 0
     }
 
     function previous() {
@@ -193,17 +207,21 @@ QtObject {
 
     // ---- shuffle and repeat ------------------------------------------------
 
+    // A copy of `list` in a random order.
+    function shuffled(list) {
+        const out = list.slice()
+        for (let i = out.length - 1; i > 0; --i) {
+            const j = Math.floor(Math.random() * (i + 1))
+            const swap = out[i]
+            out[i] = out[j]
+            out[j] = swap
+        }
+        return out
+    }
+
     function shuffleUpcoming() {
         const all = entries()
-        const head = all.slice(0, currentIndex + 1)
-        const tail = all.slice(currentIndex + 1)
-        for (let i = tail.length - 1; i > 0; --i) {
-            const j = Math.floor(Math.random() * (i + 1))
-            const swap = tail[i]
-            tail[i] = tail[j]
-            tail[j] = swap
-        }
-        setEntries(head.concat(tail))
+        setEntries(all.slice(0, currentIndex + 1).concat(shuffled(all.slice(currentIndex + 1))))
         ++revision
     }
 
@@ -255,42 +273,15 @@ QtObject {
         playTracks(album.tracks, album, startIndex)
     }
 
-    // Appends; starts playing if nothing was queued.
-    function enqueueMany(tracks, album) {
-        const added = tracks.map(t => entryFor(t, album))
-        if (added.length === 0)
-            return
-        const first = currentIndex < 0
-        added.forEach(e => queue.append(e))
-        if (shuffle)
-            unshuffled = unshuffled.concat(added)
-        if (first)
-            currentIndex = 0
-        ++revision
-        if (first)
-            start()
-    }
-
-    // Appends the tracks in a random order (the queue's shuffle setting aside).
-    function enqueueShuffled(tracks, album) {
-        const list = tracks.slice()
-        for (let i = list.length - 1; i > 0; --i) {
-            const j = Math.floor(Math.random() * (i + 1))
-            const swap = list[i]
-            list[i] = list[j]
-            list[j] = swap
-        }
-        enqueueMany(list, album)
-    }
-
-    // Inserts right after the current track, in the given order.
-    function playNextMany(tracks, album) {
+    // Puts the tracks into the queue from position `at` on; starts playing if nothing
+    // was queued.
+    function insertMany(at, tracks, album) {
         const added = tracks.map(t => entryFor(t, album))
         if (added.length === 0)
             return
         const first = currentIndex < 0
         for (let i = 0; i < added.length; ++i)
-            queue.insert(currentIndex + 1 + i, added[i])
+            queue.insert(at + i, added[i])
         if (shuffle)
             unshuffled = unshuffled.concat(added)
         if (first)
@@ -299,6 +290,17 @@ QtObject {
         if (first)
             start()
     }
+
+    // Appends.
+    function enqueueMany(tracks, album) { insertMany(queue.count, tracks, album) }
+
+    // Appends the tracks in a random order (the queue's shuffle setting aside).
+    function enqueueShuffled(tracks, album) {
+        enqueueMany(shuffled(tracks), album)
+    }
+
+    // Inserts right after the current track, in the given order.
+    function playNextMany(tracks, album) { insertMany(currentIndex + 1, tracks, album) }
 
     function enqueue(track, album) { enqueueMany([track], album) }
     function playNext(track, album) { playNextMany([track], album) }
@@ -319,13 +321,10 @@ QtObject {
         ++revision
         if (wasCurrent) {
             // The entry that moved into this place plays next; nothing left stops.
-            if (playing && currentIndex >= 0) {
+            if (playing && currentIndex >= 0)
                 start()
-            } else {
-                playing = false
-                position = 0
-                Audio.stop()
-            }
+            else
+                unload()
         }
     }
 
@@ -379,19 +378,8 @@ QtObject {
     // player, so starting the app never makes a sound. The first press of Play
     // loads the track at the position it had.
     function resume() {
-        resumePending = false
-        stalled = false
-        if (currentIndex < 0 || currentIndex >= queue.count)
-            return
-        const e = queue.get(currentIndex)
-        playing = true
-        if (!Audio.play(e.trackId, position, false, {
-            title: e.title, artist: e.artist, album: e.album, coverArt: e.coverArt, gain: e.gain
-        })) {
-            hold()
-            return
-        }
-        syncNext()
+        if (currentIndex >= 0 && currentIndex < queue.count)
+            load()
     }
 
     Component.onCompleted: {

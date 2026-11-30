@@ -87,6 +87,11 @@ qt_add_qml_module(kleulir
     qml/SongPage.qml
     qml/CopyText.qml
     qml/LinkText.qml
+    qml/Kicker.qml
+    qml/Heading.qml
+    qml/PlayButton.qml
+    qml/OutlineButton.qml
+    qml/Demo.qml
 )
 
 target_include_directories(kleulir PRIVATE src)
