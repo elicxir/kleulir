@@ -156,7 +156,7 @@ Flickable {
                     onPicked: key => App.queueCover = key
                 }
                 Text {
-                    text: "The album a track shows with in the queue, the player and picks. Main album: the first virtual album it is on, else its file's. Applies to tracks queued from now on."
+                    text: "The album a track shows with in the queue, the player, picks and track lists. Main album: the first virtual album it is on, else its file's. Applies to tracks queued from now on."
                     color: Theme.textFaint
                     font.pixelSize: Theme.fontSmall
                     Layout.fillWidth: true

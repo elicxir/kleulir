@@ -216,7 +216,7 @@ Item {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: "The album this track is shown with in the queue, the player and picks, on every device. Automatic takes its first virtual album."
+                    text: "The album this track is shown with in the queue, the player, picks and track lists, on every device. Automatic takes its first virtual album."
                           + (Session.admin ? "" : " Only an administrator can change it.")
                     color: Theme.textDim
                     font.pixelSize: Theme.fontBody
