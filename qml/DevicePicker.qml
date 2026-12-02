@@ -5,7 +5,7 @@ import Kleulir
 
 // The devices of the shared remote control, opened from the player bar: which one
 // makes the sound, and a click moves playback to another. `sync` is the remote
-// control's state (SyncMock.qml for now).
+// control (SyncLive.qml, or SyncMock.qml in a demo run).
 Popup {
     id: root
     required property var sync
@@ -65,9 +65,11 @@ Popup {
             }
             Text {
                 Layout.fillWidth: true
-                text: root.online ? "Connected to " + root.sync.server
-                                  : "Can't reach " + (root.sync ? root.sync.server : "")
-                                    + ". Trying again. Playback can't move until then."
+                text: !root.sync ? ""
+                      : root.online ? "Connected to " + root.sync.server
+                      : root.sync.status === "unauthorized" ? root.sync.server + " refused this computer's key. Log out and sign in again to share playback."
+                      : root.sync.status === "unsupported" ? "This build of kleulir can't share playback."
+                      : "Can't reach " + root.sync.server + ". Trying again. Playback can't move until then."
                 color: Theme.textDim
                 font.pixelSize: Theme.fontSmall
                 wrapMode: Text.Wrap
@@ -112,7 +114,7 @@ Popup {
                 spacing: 12
 
                 Icon {
-                    name: row.modelData.client === "kleulir" ? "computer" : "device"
+                    name: (row.modelData.client || "").startsWith("kleulir") ? "computer" : "device"
                     size: 24
                     color: row.lost ? Theme.estimated
                            : row.isActive ? Theme.accent
@@ -123,7 +125,7 @@ Popup {
                     spacing: 1
                     Text {
                         Layout.fillWidth: true
-                        text: row.modelData.name + (row.isSelf ? " (this computer)" : "")
+                        text: row.isSelf ? "This computer" : row.modelData.name
                         color: row.lost ? Theme.estimated
                                : row.isActive ? Theme.accent
                                : row.reachable ? Theme.text : Theme.textFaint
@@ -134,7 +136,8 @@ Popup {
                     Text {
                         Layout.fillWidth: true
                         text: row.lost ? "Lost contact. Playback stays here until it's back."
-                              : row.isActive ? "Playing"
+                              : row.isActive ? (root.sync.playing ? "Playing" : "Paused")
+                              : row.isSelf ? row.modelData.name
                               : !root.online && !row.isSelf ? "Unknown while offline"
                               : !row.modelData.connected ? "Offline"
                               : row.modelData.client
@@ -144,7 +147,7 @@ Popup {
                     }
                 }
                 Icon {
-                    visible: row.isActive && !row.lost
+                    visible: row.isActive && !row.lost && root.sync.playing
                     name: "bars"
                     size: 16
                     color: Theme.accent

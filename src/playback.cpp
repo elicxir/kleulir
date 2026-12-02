@@ -233,7 +233,9 @@ QVariantList Playback::devices() const {
                            {"client", qs(d.client)},
                            {"connected", d.connected},
                            {"active", d.active},
-                           {"self", d.id == self}});
+                           {"self", d.id == self},
+                           {"volume", d.volume},
+                           {"muted", d.muted}});
   return out;
 }
 
@@ -427,4 +429,13 @@ void Playback::setRepeat(const QString& mode) {
 }
 void Playback::playHere() {
   if (player_) player_->play_here();
+}
+void Playback::transferTo(const QString& id) {
+  if (!player_) return;
+  if (id.toStdString() == deviceId()) {
+    player_->play_here();
+    return;
+  }
+  // The server moves the place over and tells every device; this one then follows.
+  if (auto* sync = player_->sync()) sync->transfer(id.toStdString());
 }
