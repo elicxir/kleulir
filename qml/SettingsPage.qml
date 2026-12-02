@@ -688,10 +688,8 @@ Flickable {
                 Layout.topMargin: 4
                 text: "Log out"
                 // Forgets this device's key and returns to the login screen.
-                onClicked: {
-                    Player.clear()
-                    Session.logout()
-                }
+                // (The queue stays: on an eos server it is the user's, shared by their devices.)
+                onClicked: Session.logout()
             }
         }
     }

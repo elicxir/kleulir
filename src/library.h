@@ -11,6 +11,8 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+#include <eos/client/types.h>
+
 #include <exception>
 #include <functional>
 #include <memory>
@@ -42,6 +44,9 @@ class Library : public QObject {
   Q_PROPERTY(QVariantList playlists READ playlists NOTIFY playlistsChanged)
 
  public:
+  // A song as the pages show a track (title, artist, album, cover, gain, ...).
+  static QVariantMap trackOf(const eos::client::Song& song);
+
   static Library* instance();
   static Library* create(QQmlEngine*, QJSEngine*);
 

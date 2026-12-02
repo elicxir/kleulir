@@ -104,10 +104,7 @@ Rectangle {
             Layout.fillWidth: true
             visible: root.offline
             text: "Use a different server"
-            onClicked: {
-                Player.clear()
-                Session.logout()
-            }
+            onClicked: Session.logout()
         }
 
         Text {
