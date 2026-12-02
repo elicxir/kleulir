@@ -7,6 +7,11 @@ Rectangle {
     id: root
     property bool queueOpen: true
     signal toggleQueue()
+    // The shared remote control's state; null without one (SyncMock.qml for now).
+    property var sync: null
+    // Another device makes the sound: the controls act on it.
+    readonly property bool remote: sync !== null && sync.remote
+    readonly property string remoteName: remote ? sync.active.name : ""
 
     color: Theme.panel
     implicitHeight: 84
@@ -157,7 +162,10 @@ Rectangle {
                 IconButton {
                     glyph: Player.repeat === "one" ? "repeatOne" : "repeat"
                     glyphSize: 16
-                    tip: Player.repeat === "all" ? "Repeat: queue" : Player.repeat === "one" ? "Repeat: track" : "Repeat: off"
+                    // Repeat is the playing device's own setting; the server keeps none.
+                    enabled: !root.remote
+                    tip: root.remote ? "Repeat is set on " + root.remoteName
+                         : Player.repeat === "all" ? "Repeat: queue" : Player.repeat === "one" ? "Repeat: track" : "Repeat: off"
                     active: Player.repeat !== "off"
                     marked: Player.repeat !== "off"
                     onClicked: Player.cycleRepeat()
@@ -233,7 +241,7 @@ Rectangle {
 
             IconButton {
                 glyph: Player.muted || Player.volume === 0 ? "mute" : "volume"
-                tip: Player.muted ? "Unmute" : "Mute"
+                tip: root.remote ? "Volume on " + root.remoteName : Player.muted ? "Unmute" : "Mute"
                 onClicked: Player.muted = !Player.muted
             }
             Slider {
@@ -242,11 +250,19 @@ Rectangle {
                 implicitHeight: 20
                 from: 0
                 to: 1
-                value: Player.volume
+                // While remote, the playing device's volume.
+                value: root.remote ? root.sync.active.volume / 100 : Player.volume
                 onMoved: {
+                    if (root.remote) {
+                        root.sync.setVolume(Math.round(value * 100))
+                        return
+                    }
                     Player.volume = value
                     Player.muted = false
                 }
+                ToolTip.visible: root.remote && hovered
+                ToolTip.delay: 600
+                ToolTip.text: "Volume on " + root.remoteName
                 background: Rectangle {
                     x: volume.leftPadding
                     y: volume.topPadding + volume.availableHeight / 2 - height / 2
@@ -270,7 +286,31 @@ Rectangle {
                 }
             }
             IconButton {
+                id: devicesButton
                 Layout.leftMargin: 4
+                visible: root.sync !== null
+                glyph: "devices"
+                tip: root.remote ? "Playing on " + root.remoteName : "Play on another device"
+                active: picker.opened
+                marked: root.remote
+                onClicked: picker.opened ? picker.close() : picker.open()
+
+                DevicePicker {
+                    id: picker
+                    sync: root.sync
+                    // Above the button, its right edge on the button's.
+                    x: devicesButton.width - width
+                    y: -height - 8
+                }
+                // `--demo-sync=<scene>,open`: shown at start, for a screenshot.
+                Timer {
+                    interval: 600
+                    running: root.sync !== null && root.sync.openAtStart
+                    onTriggered: picker.open()
+                }
+            }
+            IconButton {
+                Layout.leftMargin: devicesButton.visible ? 0 : 4
                 glyph: "queue"
                 tip: root.queueOpen ? "Hide queue" : "Show queue"
                 active: root.queueOpen
