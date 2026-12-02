@@ -97,7 +97,7 @@ Rectangle {
             }
             IconButton {
                 visible: Player.current !== null
-                glyph: root.starred ? "heart" : "heartOutline"
+                glyph: root.starred ? "star" : "starOutline"
                 glyphSize: 18
                 active: root.starred
                 tip: root.starred ? "Remove from Starred" : "Add to Starred"

@@ -120,7 +120,16 @@ Item {
                         text: "Play all"
                         labelSize: Theme.fontSmall
                         implicitHeight: 26
-                        onClicked: Player.playTracks(root.songs, null, 0)
+                        holdToShuffle: true
+                        onActivated: shuffled => Player.playAll(root.songs, null, shuffled)
+                    }
+                    IconButton {
+                        visible: root.songs.length > 0
+                        text: "Add to queue"
+                        labelSize: Theme.fontSmall
+                        implicitHeight: 26
+                        holdToShuffle: true
+                        onActivated: shuffled => Player.enqueueAll(root.songs, null, shuffled)
                     }
                     // From a song to everything recorded of its composition.
                     IconButton {

@@ -18,6 +18,7 @@ import Kleulir
 //   --demo-play                  with --demo-album: also plays it
 //   --demo-gapless               jumps close to the end of the first track
 //   --demo-hide-show             hides to the tray and comes back, as a tray click would
+//   --demo-size=<w>x<h>          the window at that size (the layout at another height)
 //   --demo-sync=<scene>[,open]   made-up devices for the remote control (SyncMock.qml)
 //   --demo-picker                the device picker with the server's devices (SyncLive.qml;
 //                                a screenshot run shares only with KLEULIR_SHARED=1)
@@ -43,6 +44,13 @@ Item {
     }
 
     Component.onCompleted: {
+        if (value("size")) {
+            const wh = value("size").split("x").map(Number)
+            if (wh.length === 2 && wh[0] > 0 && wh[1] > 0) {
+                window.width = wh[0]
+                window.height = wh[1]
+            }
+        }
         if (has("settings"))
             Nav.openPage("settings")
         if (value("page"))

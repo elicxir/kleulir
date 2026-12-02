@@ -23,8 +23,23 @@ AbstractButton {
 
     Accessible.name: tip.length > 0 ? tip : text
 
+    // With `holdToShuffle`, holding it down instead of clicking asks for the same in a
+    // random order: `activated` says which (use it instead of clicked).
+    property bool holdToShuffle: false
+    signal activated(bool shuffled)
+    onClicked: {
+        if (holdToShuffle && !hold.fired)
+            activated(false)
+    }
+
     background: Rectangle {
         color: root.down ? Theme.raised : root.hovered && root.enabled ? Theme.hover : "transparent"
+        HoldFill {
+            id: hold
+            button: root
+            active: root.holdToShuffle
+            onHeld: root.activated(true)
+        }
     }
 
     contentItem: Item {
@@ -54,7 +69,7 @@ AbstractButton {
         }
     }
 
-    ToolTip.visible: hovered && tip.length > 0
-    ToolTip.delay: 600
-    ToolTip.text: tip
+    ToolTip.visible: hovered && !pressed && (tip.length > 0 || holdToShuffle)
+    ToolTip.delay: tip.length > 0 ? 600 : 800
+    ToolTip.text: tip.length > 0 ? tip : "Hold to shuffle"
 }

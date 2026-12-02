@@ -22,6 +22,7 @@ QtObject {
     // is not one itself. folders, works, compositions, versions and graph need an eos
     // server.
     readonly property var pages: ({
+        overview: { file: "OverviewPage.qml" },
         albums: {},
         album: { file: "AlbumPage.qml", under: "albums" },
         artists: { file: "ArtistsPage.qml" },

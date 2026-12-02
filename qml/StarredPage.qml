@@ -63,7 +63,7 @@ Item {
         anchors.centerIn: parent
         visible: root.empty
         text: root.error.length > 0 ? root.error
-              : root.loaded ? "Nothing starred yet. Use the heart on a track or an album." : "Loading…"
+              : root.loaded ? "Nothing starred yet. Use the star on a track or an album." : "Loading…"
         color: root.error.length > 0 ? Theme.estimated : Theme.textFaint
         font.pixelSize: 14
     }
@@ -129,7 +129,15 @@ Item {
                         text: "Play all"
                         labelSize: Theme.fontSmall
                         implicitHeight: 26
-                        onClicked: Player.playTracks(root.songs, null, 0)
+                        holdToShuffle: true
+                        onActivated: shuffled => Player.playAll(root.songs, null, shuffled)
+                    }
+                    IconButton {
+                        text: "Add to queue"
+                        labelSize: Theme.fontSmall
+                        implicitHeight: 26
+                        holdToShuffle: true
+                        onActivated: shuffled => Player.enqueueAll(root.songs, null, shuffled)
                     }
                 }
             }

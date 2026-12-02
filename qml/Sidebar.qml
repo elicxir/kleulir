@@ -17,6 +17,7 @@ Rectangle {
     // Folders, works and compositions are what an eos server adds.
     readonly property var entries: [
         { section: "LIBRARY" },
+        { key: "overview", label: "Overview" },
         { key: "albums", label: "Albums" },
         { key: "artists", label: "Artists" }
     ].concat(Session.eosFeatures ? [

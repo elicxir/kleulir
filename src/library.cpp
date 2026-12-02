@@ -538,6 +538,30 @@ void Library::loadStarred() {
         [this](const QVariantMap& result) { emit starredLoaded(result); });
 }
 
+void Library::loadRandomSongs(int size, const QString& purpose) {
+  const int wanted = qBound(1, size, 500);
+  // getRandomSongs is plain Subsonic: no main album, no virtual albums. On eos each song
+  // is asked for again through /ext, which has them (one call a song: there is no batch).
+  const bool eos = Session::instance()->eosFeatures();
+  fetch([this, size, purpose] { loadRandomSongs(size, purpose); },
+        [wanted, eos](Api& api) {
+          QVariantList songs;
+          for (const Song& s : api.random_songs({.size = wanted})) {
+            if (eos) {
+              try {
+                songs.append(trackMap(api.ext_song(s.id), {}));
+                continue;
+              } catch (const std::exception&) {
+                // Shown as getRandomSongs gave it, with its own album.
+              }
+            }
+            songs.append(trackMap(s, {}));
+          }
+          return QVariantMap{{"songs", songs}};
+        },
+        [this, purpose](const QVariantMap& result) { emit randomSongsLoaded(purpose, result); });
+}
+
 // ---- artists -------------------------------------------------------------------
 
 void Library::refreshArtists() {
