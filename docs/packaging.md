@@ -36,8 +36,9 @@ cmake --preset msvc
 cmake --install build --config Release --prefix dist/kleulir-win64
 ```
 
-`mpv.exe` lands next to `kleulir.exe`, where kleulir looks first; the other files
-go to `licenses/mpv/`.
+`mpv.exe` lands next to `kleulir.exe`, where kleulir looks first (unless the
+`KLEULIR_MPV` environment variable names another copy); the other files go to
+`licenses/mpv/`.
 
 Windows builds of mpv are listed at <https://mpv.io/installation/>. Check that the
 build is redistributable: an FFmpeg configured with `--enable-nonfree` may not be
