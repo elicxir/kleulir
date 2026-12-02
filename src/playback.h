@@ -39,7 +39,7 @@ class Playback : public QObject {
   Q_PROPERTY(bool active READ active NOTIFY changed)
   // Another device of the user is connected.
   Q_PROPERTY(bool shared READ shared NOTIFY changed)
-  // Each {id, name, client, connected, active, self}.
+  // Each {id, name, client, connected, active, self, volume (0..100), muted}.
   Q_PROPERTY(QVariantList devices READ devices NOTIFY changed)
   // The device that makes the sound, when it is another one ("" otherwise).
   Q_PROPERTY(QString activeDeviceName READ activeDeviceName NOTIFY changed)
@@ -104,6 +104,9 @@ class Playback : public QObject {
   Q_INVOKABLE void setRepeat(const QString& mode);
   // Makes this device the one that plays.
   Q_INVOKABLE void playHere();
+  // Moves playback to one of devices (connected; this one too), where it goes on from
+  // the same place.
+  Q_INVOKABLE void transferTo(const QString& id);
 
  signals:
   void changed();

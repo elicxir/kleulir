@@ -20,12 +20,12 @@ password is kept the same way.
 
 On later starts kleulir signs in by itself and opens straight to your library.
 If the server can't be reached, the sign-in page shows the saved server with
-**Retry**. **Use a different server** forgets the saved one and clears the
-queue.
+**Retry**. **Use a different server** forgets the saved one.
 
 **Settings → Account** shows the server, your user name and the server type:
 **eos** (the extended pages are there) or **OpenSubsonic** (the standard ones
-only). **Log out** clears the queue and returns you to the sign-in page.
+only). **Log out** returns you to the sign-in page. The queue stays: on eos it
+is your account's, shared by your devices.
 
 ## The window
 
@@ -223,14 +223,16 @@ To move around the graph:
 - **Title**: click it to open the track's details. Click the artist or album
   under it to open their page.
 - **Heart**: stars the playing track.
-- **Shuffle**: shuffles what's still to come in the queue. Turning it off puts
-  the queue back in its earlier order.
 - **Previous**: goes back to the previous track. After the first three
   seconds of a track, it restarts the current track instead.
 - **Repeat**: each click moves to the next setting: off, the whole queue, the
-  current track.
+  current track. It belongs to the device that plays, so it can't be changed
+  while another device plays.
 - **Seek bar**: drag it, or click it, to move within the track.
 - **Volume**: the slider sets the volume. The speaker icon mutes and unmutes.
+  While another device plays, they set that device's volume.
+- **Devices** (eos, beside the queue button): which of your devices plays.
+  See *Your other devices*.
 
 **Space** plays and pauses. Tracks follow each other without a gap.
 
@@ -253,6 +255,31 @@ its place instead of being skipped. It goes on by itself once playback is
 possible again, or when you press Play. If a track can't be played even though
 the server is there, kleulir moves on to the next one. After a few such tracks
 in a row, it stops.
+
+### Your other devices (eos)
+
+On an eos server, the queue and what's playing are shared by every device
+signed in with your account: other copies of kleulir, and other eos players.
+One device makes the sound; the others show the same queue and work as its
+remote control. Play, pause, the seek bar, Next and Previous, the queue and the
+volume all act on the device that plays.
+
+- Click **Devices** in the player bar for **Play on**: this computer, the
+  device playing (with its volume), and the others. Click one to move
+  playback there; it goes on from the same place. Devices that are offline
+  can't be picked.
+- While another device plays, a strip under the player bar says **Playing on**
+  that device, with **Play here** to bring the sound back to this computer.
+- If the device playing loses its connection, the strip turns yellow. It
+  stays the playing device, and its place is kept, until it's back or you
+  press **Play here**.
+- If this computer can't reach the server, it keeps playing what it has and
+  tries again by itself; the strip says so. The queue can't be changed until
+  it's back.
+- Pressing Play when no device is playing makes this computer the one.
+
+The bottom of **Play on** shows whether the server is reached. On a plain
+OpenSubsonic server nothing is shared, and the Devices button isn't there.
 
 ### Media keys and Windows
 

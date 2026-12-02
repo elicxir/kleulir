@@ -20,6 +20,8 @@ import Kleulir
 //   --demo-hide-show             hides to the tray and comes back, as a tray click would
 //   --demo-size=<w>x<h>          the window at that size (the layout at another height)
 //   --demo-sync=<scene>[,open]   made-up devices for the remote control (SyncMock.qml)
+//   --demo-picker                the device picker with the server's devices (SyncLive.qml;
+//                                a screenshot run shares only with KLEULIR_SHARED=1)
 Item {
     id: root
     required property var window   // the main window: hide() and bringToFront()
