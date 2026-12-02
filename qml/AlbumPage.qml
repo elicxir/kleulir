@@ -162,7 +162,7 @@ Item {
                         IconButton {
                             implicitWidth: 36
                             implicitHeight: 36
-                            glyph: root.starred ? "heart" : "heartOutline"
+                            glyph: root.starred ? "star" : "starOutline"
                             glyphSize: 20
                             active: root.starred
                             tip: root.starred ? "Remove from Starred" : "Add to Starred"

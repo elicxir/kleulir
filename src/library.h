@@ -144,6 +144,9 @@ class Library : public QObject {
   void albumLoaded(const QString& id, const QVariantMap& album);
   void albumFailed(const QString& id, const QString& message);
   void starsChanged();
+  // The server took a star or unstar asked for here (the Starred page loads again then:
+  // sooner, it might still list the old state).
+  void starsSaved();
   void mainAlbumsChanged();
   void searchLoaded(const QString& query, const QVariantMap& result);
   void artistsChanged();
@@ -179,8 +182,11 @@ class Library : public QObject {
   // reconnecting at start-up) `again`, the call itself, is kept and run once it is.
   void fetch(std::function<void()> again, std::function<QVariantMap(eos::client::Api&)> work,
              std::function<void(const QVariantMap&)> done);
-  // Takes the `starred` flags of freshly loaded albums or songs into starred_.
-  void absorbStars(const QVariantList& items);
+  // Takes the `starred` flags of freshly loaded albums or songs into starred_. `sent` is
+  // starClock_ when the load went out. An item starred or unstarred here since then, or
+  // whose change has not reached the server yet, keeps what was set here: the answer may
+  // have been read before the change, and taking it would undo the click on screen.
+  void absorbStars(const QVariantList& items, quint64 sent);
 
   QVariantList albums_;
   QVariantList artists_;
@@ -188,6 +194,9 @@ class Library : public QObject {
   QHash<QString, QVariantMap> details_;  // albums already fetched this run
   QSet<QString> starred_;
   int starRevision_ = 0;
+  quint64 starClock_ = 0;                 // counts loads sent and star changes answered
+  QHash<QString, int> starsInFlight_;     // id -> star/unstar calls not answered yet
+  QHash<QString, quint64> starAnswered_;  // id -> starClock_ when its last call was answered
   QHash<QString, QString> mainAlbums_;  // song id -> main album chosen this run ("" cleared)
   int mainAlbumRevision_ = 0;
   QList<std::function<void()>> deferred_;  // loads asked for before the session was ready

@@ -216,6 +216,8 @@ void Library::reset() {
     playlists_.clear();
     emit playlistsChanged();
   }
+  starsInFlight_.clear();
+  starAnswered_.clear();
   if (!starred_.isEmpty()) {
     starred_.clear();
     ++starRevision_;
@@ -257,13 +259,14 @@ void Library::refresh() {
   if (!api) return;
   const bool eos = Session::instance()->eosFeatures();
   const int generation = ++generation_;
+  const quint64 sent = ++starClock_;
   loading_ = true;
   error_.clear();
   details_.clear();
   emit statusChanged();
   const QString cacheFile = cache::folder(Session::instance()->serverUrl()) + "/albums.json";
 
-  Session::async([this, api, eos, generation, cacheFile] {
+  Session::async([this, api, eos, generation, sent, cacheFile] {
     QVariantList list;
     QString error;
     try {
@@ -284,14 +287,14 @@ void Library::refresh() {
     }
     if (error.isEmpty())
       cache::write(cacheFile, QJsonDocument(QJsonArray::fromVariantList(list)).toJson(QJsonDocument::Compact));
-    deliver(api, [this, list, error, generation] {
+    deliver(api, [this, list, error, generation, sent] {
       if (generation != generation_) return;
       loading_ = false;
       error_ = error;
       if (error.isEmpty()) {
         fresh_ = true;
         // Leave the list alone when nothing changed, so the grid is not rebuilt.
-        absorbStars(list);
+        absorbStars(list, sent);
         if (albums_ != list) {
           albums_ = list;
           emit albumsChanged();
@@ -365,12 +368,13 @@ void Library::loadAlbum(const QString& id) {
         });
 }
 
-void Library::absorbStars(const QVariantList& items) {
+void Library::absorbStars(const QVariantList& items, quint64 sent) {
   bool changed = false;
   for (const QVariant& item : items) {
     const QVariantMap map = item.toMap();
     const QString id = map.value("id").toString();
     if (id.isEmpty()) continue;
+    if (starsInFlight_.contains(id) || starAnswered_.value(id) > sent) continue;
     const bool on = map.value("starred").toBool();
     if (on != starred_.contains(id)) {
       changed = true;
@@ -402,8 +406,10 @@ void Library::setStarred(const QStringList& ids, bool starred) {
   };
   apply(ids, starred);
   details_.clear();  // their `starred` flags are now out of date
+  for (const QString& id : ids) ++starsInFlight_[id];
 
   Session::async([this, api, ids, starred, apply] {
+    bool saved = true;
     try {
       if (starred)
         api->star(toStd(ids));
@@ -411,8 +417,21 @@ void Library::setStarred(const QStringList& ids, bool starred) {
         api->unstar(toStd(ids));
     } catch (const std::exception& e) {
       report(e);
-      deliver(api, [ids, starred, apply] { apply(ids, !starred); });
+      saved = false;
     }
+    deliver(api, [this, ids, starred, apply, saved] {
+      // Loads sent before this answer may have read the old state: absorbStars leaves
+      // these ids alone for them.
+      const quint64 now = ++starClock_;
+      for (const QString& id : ids) {
+        if (--starsInFlight_[id] <= 0) starsInFlight_.remove(id);
+        starAnswered_[id] = now;
+      }
+      if (!saved)
+        apply(ids, !starred);
+      else
+        emit starsSaved();
+    });
   });
 }
 
@@ -462,15 +481,17 @@ void Library::fetch(std::function<void()> again, std::function<QVariantMap(Api&)
     deferred_.append(std::move(again));
     return;
   }
-  Session::async([this, api, work = std::move(work), done = std::move(done)] {
+  const quint64 sent = ++starClock_;
+  Session::async([this, api, sent, work = std::move(work), done = std::move(done)] {
     QVariantMap answer;
     try {
       answer = work(*api);
     } catch (const std::exception& e) {
       answer = {{"error", describe(e)}};
     }
-    deliver(api, [this, answer, done] {
-      for (const char* key : {"albums", "songs", "tracks"}) absorbStars(answer.value(QLatin1String(key)).toList());
+    deliver(api, [this, answer, sent, done] {
+      for (const char* key : {"albums", "songs", "tracks"}) absorbStars(answer.value(QLatin1String(key)).toList(), sent);
+      if (answer.contains("track")) absorbStars({answer.value("track")}, sent);  // one song's details
       done(answer);
     });
   });
@@ -1253,7 +1274,6 @@ void Library::loadSong(const QString& id) {
           return map;
         },
         [this, id](const QVariantMap& song) {
-          if (song.contains("track")) absorbStars({song["track"]});
           emit songLoaded(id, song);
         });
 }

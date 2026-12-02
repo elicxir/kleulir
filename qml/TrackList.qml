@@ -389,7 +389,7 @@ ListView {
             IconButton {
                 id: starButton
                 opacity: row.hot || row.starred ? 1 : 0
-                glyph: row.starred ? "heart" : "heartOutline"
+                glyph: row.starred ? "star" : "starOutline"
                 glyphSize: 16
                 active: row.starred
                 tip: row.starred ? "Remove from Starred" : "Add to Starred"

@@ -22,12 +22,13 @@ Item {
             root.error = result.error || ""
             root.loaded = true
         }
-        // A star changed somewhere: refresh, but not on every click of a burst.
-        function onStarsChanged() { reload.restart() }
+        // A star was saved on the server: load the list again (not sooner, or it could
+        // still be the old one), once for a burst of clicks.
+        function onStarsSaved() { reload.restart() }
     }
     Timer {
         id: reload
-        interval: 600
+        interval: 300
         onTriggered: Library.loadStarred()
     }
 
@@ -37,7 +38,7 @@ Item {
         anchors.centerIn: parent
         visible: root.empty
         text: root.error.length > 0 ? root.error
-              : root.loaded ? "Nothing starred yet. Use the heart on a track or an album." : "Loading…"
+              : root.loaded ? "Nothing starred yet. Use the star on a track or an album." : "Loading…"
         color: root.error.length > 0 ? Theme.estimated : Theme.textFaint
         font.pixelSize: 14
     }
