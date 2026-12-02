@@ -14,21 +14,46 @@ Item {
 
     Component.onCompleted: Library.loadStarred()
 
+    // Without what has been unstarred here since (the answer may be from before).
+    function starredOnly(items) {
+        return items.filter(item => Library.isStarred(item.id))
+    }
+    function idsOf(items) {
+        return items.map(item => item.id).join("\n")
+    }
+    // Only a list that changed is handed on: the track list and the album row keep
+    // their rows (and the selection, the scroll) otherwise.
+    function show(albums, songs) {
+        if (idsOf(albums) !== idsOf(root.albums))
+            root.albums = albums
+        if (idsOf(songs) !== idsOf(root.songs))
+            root.songs = songs
+    }
+
     Connections {
         target: Library
         function onStarredLoaded(result) {
-            root.albums = result.albums || []
-            root.songs = result.songs || []
+            root.show(root.starredOnly(result.albums || []), root.starredOnly(result.songs || []))
             root.error = result.error || ""
             root.loaded = true
         }
-        // A star was saved on the server: load the list again (not sooner, or it could
-        // still be the old one), once for a burst of clicks.
-        function onStarsSaved() { reload.restart() }
+        // An unstar leaves the page at once, without asking the server.
+        function onStarsChanged() {
+            root.show(root.starredOnly(root.albums), root.starredOnly(root.songs))
+        }
+        // Something new was starred (the player bar, the queue): ask once the server has
+        // it, so the answer includes it. Not on every click of a burst.
+        function onStarsSaved(ids, starred) {
+            if (!starred)
+                return
+            const shown = new Set(root.albums.concat(root.songs).map(item => item.id))
+            if (ids.some(id => !shown.has(id)))
+                reload.restart()
+        }
     }
     Timer {
         id: reload
-        interval: 300
+        interval: 250
         onTriggered: Library.loadStarred()
     }
 

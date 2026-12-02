@@ -12,6 +12,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLocale>
+#include <QThreadPool>
 #include <QTimer>
 
 #include "cache.h"
@@ -31,6 +32,17 @@ std::vector<std::string> toStd(const QStringList& ids) {
 }
 
 QString capitalized(const QString& s) { return s.left(1).toUpper() + s.mid(1); }
+
+// Stars and unstars go to the server through this one thread, in order. Never deleted,
+// for the reason Session::async gives.
+QThreadPool* starWrites() {
+  static QThreadPool* const pool = [] {
+    auto* p = new QThreadPool;
+    p->setMaxThreadCount(1);
+    return p;
+  }();
+  return pool;
+}
 
 // A link the server worked out itself (by a rule or a language model), not one a tag or
 // a person states.
@@ -109,6 +121,8 @@ QString describe(const std::exception& e) {
 }
 
 }  // namespace
+
+QVariantMap Library::trackOf(const Song& song) { return trackMap(song, {}); }
 
 QVariantMap Library::albumById(const QString& id) const {
   if (id.isEmpty()) return {};
@@ -216,8 +230,8 @@ void Library::reset() {
     playlists_.clear();
     emit playlistsChanged();
   }
-  starsInFlight_.clear();
-  starAnswered_.clear();
+  pendingStars_.clear();
+  ++starSession_;
   if (!starred_.isEmpty()) {
     starred_.clear();
     ++starRevision_;
@@ -259,14 +273,13 @@ void Library::refresh() {
   if (!api) return;
   const bool eos = Session::instance()->eosFeatures();
   const int generation = ++generation_;
-  const quint64 sent = ++starClock_;
   loading_ = true;
   error_.clear();
   details_.clear();
   emit statusChanged();
   const QString cacheFile = cache::folder(Session::instance()->serverUrl()) + "/albums.json";
 
-  Session::async([this, api, eos, generation, sent, cacheFile] {
+  Session::async([this, api, eos, generation, cacheFile] {
     QVariantList list;
     QString error;
     try {
@@ -287,14 +300,14 @@ void Library::refresh() {
     }
     if (error.isEmpty())
       cache::write(cacheFile, QJsonDocument(QJsonArray::fromVariantList(list)).toJson(QJsonDocument::Compact));
-    deliver(api, [this, list, error, generation, sent] {
+    deliver(api, [this, list, error, generation] {
       if (generation != generation_) return;
       loading_ = false;
       error_ = error;
       if (error.isEmpty()) {
         fresh_ = true;
         // Leave the list alone when nothing changed, so the grid is not rebuilt.
-        absorbStars(list, sent);
+        absorbStars(list);
         if (albums_ != list) {
           albums_ = list;
           emit albumsChanged();
@@ -368,13 +381,13 @@ void Library::loadAlbum(const QString& id) {
         });
 }
 
-void Library::absorbStars(const QVariantList& items, quint64 sent) {
+void Library::absorbStars(const QVariantList& items) {
   bool changed = false;
   for (const QVariant& item : items) {
     const QVariantMap map = item.toMap();
     const QString id = map.value("id").toString();
-    if (id.isEmpty()) continue;
-    if (starsInFlight_.contains(id) || starAnswered_.value(id) > sent) continue;
+    // A star still on its way to the server: this answer may have been made before it.
+    if (id.isEmpty() || pendingStars_.contains(id)) continue;
     const bool on = map.value("starred").toBool();
     if (on != starred_.contains(id)) {
       changed = true;
@@ -394,43 +407,61 @@ void Library::setStarred(const QStringList& ids, bool starred) {
   auto api = Session::instance()->api();
   if (!api || ids.isEmpty()) return;
 
-  const auto apply = [this](const QStringList& which, bool on) {
-    for (const QString& id : which) {
-      if (on)
-        starred_.insert(id);
-      else
-        starred_.remove(id);
-    }
-    ++starRevision_;
-    emit starsChanged();
-  };
-  apply(ids, starred);
-  details_.clear();  // their `starred` flags are now out of date
-  for (const QString& id : ids) ++starsInFlight_[id];
+  // Shown at once; the server is told after.
+  for (const QString& id : ids) {
+    PendingStar& pending = pendingStars_[id];
+    if (pending.count++ == 0) pending.confirmed = starred_.contains(id);
+    if (starred)
+      starred_.insert(id);
+    else
+      starred_.remove(id);
+  }
+  ++starRevision_;
+  emit starsChanged();
 
-  Session::async([this, api, ids, starred, apply] {
-    bool saved = true;
+  // One at a time, in the order they were made: a quick star and unstar of the same
+  // song must reach the server in that order, or it would keep the first.
+  const int session = starSession_;
+  starWrites()->start([this, api, ids, starred, session] {
+    QString error;
     try {
       if (starred)
         api->star(toStd(ids));
       else
         api->unstar(toStd(ids));
     } catch (const std::exception& e) {
-      report(e);
-      saved = false;
+      error = describe(e);
     }
-    deliver(api, [this, ids, starred, apply, saved] {
-      // Loads sent before this answer may have read the old state: absorbStars leaves
-      // these ids alone for them.
-      const quint64 now = ++starClock_;
+    Session::onMain([this, api, ids, starred, session, error] {
+      if (session != starSession_) return;  // logged out since: reset() forgot these
+      const bool current = Session::instance()->api() == api;
+      bool changed = false;
       for (const QString& id : ids) {
-        if (--starsInFlight_[id] <= 0) starsInFlight_.remove(id);
-        starAnswered_[id] = now;
+        const auto found = pendingStars_.find(id);
+        if (found == pendingStars_.end()) continue;
+        if (error.isEmpty()) found->confirmed = starred;
+        if (--found->count > 0) continue;  // a later change is still on its way
+        // The last change of this one is through: show what the server holds, which
+        // undoes the changes it refused.
+        const bool confirmed = found->confirmed;
+        pendingStars_.erase(found);
+        if (current && confirmed != starred_.contains(id)) {
+          if (confirmed)
+            starred_.insert(id);
+          else
+            starred_.remove(id);
+          changed = true;
+        }
       }
-      if (!saved)
-        apply(ids, !starred);
+      if (changed) {
+        ++starRevision_;
+        emit starsChanged();
+      }
+      if (!current) return;
+      if (error.isEmpty())
+        emit starsSaved(ids, starred);
       else
-        emit starsSaved();
+        emit problem(error);
     });
   });
 }
@@ -481,17 +512,15 @@ void Library::fetch(std::function<void()> again, std::function<QVariantMap(Api&)
     deferred_.append(std::move(again));
     return;
   }
-  const quint64 sent = ++starClock_;
-  Session::async([this, api, sent, work = std::move(work), done = std::move(done)] {
+  Session::async([this, api, work = std::move(work), done = std::move(done)] {
     QVariantMap answer;
     try {
       answer = work(*api);
     } catch (const std::exception& e) {
       answer = {{"error", describe(e)}};
     }
-    deliver(api, [this, answer, sent, done] {
-      for (const char* key : {"albums", "songs", "tracks"}) absorbStars(answer.value(QLatin1String(key)).toList(), sent);
-      if (answer.contains("track")) absorbStars({answer.value("track")}, sent);  // one song's details
+    deliver(api, [this, answer, done] {
+      for (const char* key : {"albums", "songs", "tracks"}) absorbStars(answer.value(QLatin1String(key)).toList());
       done(answer);
     });
   });
@@ -1298,6 +1327,7 @@ void Library::loadSong(const QString& id) {
           return map;
         },
         [this, id](const QVariantMap& song) {
+          if (song.contains("track")) absorbStars({song["track"]});
           emit songLoaded(id, song);
         });
 }

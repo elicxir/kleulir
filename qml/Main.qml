@@ -187,12 +187,18 @@ ApplicationWindow {
         PlayerBar {
             Layout.fillWidth: true
             queueOpen: window.queueOpen
+            sync: demo.sync
             onToggleQueue: window.queueOpen = !window.queueOpen
+        }
+        SyncBanner {
+            Layout.fillWidth: true
+            sync: demo.sync
         }
     }
 
     // `--demo-*` options, for screenshot runs.
     Demo {
+        id: demo
         window: window
     }
 

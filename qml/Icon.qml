@@ -21,6 +21,11 @@ Item {
         mute: "M3 9v6h4l5 5V4L7 9H3zM16 9.4L17.4 8l2.1 2.1L21.6 8 23 9.4l-2.1 2.1L23 13.6 21.6 15l-2.1-2.1L17.4 15 16 13.6l2.1-2.1z",
         queue: "M4 6h16v2H4zM4 11h16v2H4zM4 16h10v2H4z",
         search: "M10 4a6 6 0 1 0 3.7 10.7l4.8 4.8 1.4-1.4-4.8-4.8A6 6 0 0 0 10 4zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z",
+        computer: "M2 4h20v13h-8v2h3v2H7v-2h3v-2H2zm2 2v9h16V6z",
+        // A screen and a speaker: the devices that can play.
+        devices: "M2 3h17v3h-2V5H4v9h8v2H9v2h3v2H5v-2h2v-2H2zM15 8h6a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zm3 1.8a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm0 4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2z",
+        bars: "M4 13h3v7H4zM10.5 6h3v14h-3zM17 10h3v10h-3z",
+        warning: "M12 2L1 21h22zm-1 7h2v6h-2zm0 8h2v2h-2z",
         device: "M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm5 3.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm0 5.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z",
         add: "M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z",
         close: "M6.4 5L12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z",

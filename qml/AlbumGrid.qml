@@ -44,8 +44,7 @@ GridView {
         id: albumMenu
         property var album: null
         readonly property bool starred: {
-            Library.starRevision
-            return album ? Library.isStarred(album.id) : false
+            return Library.starRevision >= 0 && !!album && Library.isStarred(album.id)
         }
         PopupMenuItem {
             text: "Play"

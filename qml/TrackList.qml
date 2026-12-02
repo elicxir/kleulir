@@ -32,13 +32,46 @@ ListView {
 
     // A ListModel rather than the JS array: ListView sections need named roles.
     model: ListModel { id: rows }
-    onTracksChanged: {
-        clearSelection()
-        rows.clear()
-        tracks.forEach(t => rows.append({
+    function rowOf(t) {
+        return {
             trackId: t.id, title: t.title, artist: t.artist, albumTitle: t.album || "",
             duration: t.duration, work: t.work || "", variations: t.variations || 0, badge: t.badge || ""
-        }))
+        }
+    }
+    onTracksChanged: {
+        clearSelection()
+        // Songs only taken away (one unstarred, one removed from a playlist): take those
+        // rows out and keep the rest, rather than building every row again.
+        if (tracks.length > 0 && tracks.length <= rows.count && keepRows())
+            return
+        rows.clear()
+        tracks.forEach(t => rows.append(rowOf(t)))
+    }
+    // False, touching nothing, when `tracks` is not the rows with some taken out.
+    function keepRows() {
+        const kept = []
+        for (let i = 0; i < rows.count && kept.length < tracks.length; ++i) {
+            if (rows.get(i).trackId === tracks[kept.length].id)
+                kept.push(i)
+        }
+        if (kept.length < tracks.length)
+            return false
+        // From the end, a run at a time, so the indexes still to visit stay put.
+        let end = rows.count
+        for (let k = kept.length - 1; k >= -1; --k) {
+            const next = k >= 0 ? kept[k] + 1 : 0
+            if (end > next)
+                rows.remove(next, end - next)
+            end = k >= 0 ? kept[k] : 0
+        }
+        // The rows kept get the songs' fields as they are now (a heading, a badge).
+        for (let i = 0; i < tracks.length; ++i) {
+            const now = rowOf(tracks[i])
+            const was = rows.get(i)
+            if (Object.keys(now).some(key => was[key] !== now[key]))
+                rows.set(i, now)
+        }
+        return true
     }
 
     // Stay at the very top while the header changes height (search results arriving
@@ -190,8 +223,9 @@ ListView {
         readonly property bool hot: rowArea.containsMouse || starButton.hovered || moreButton.hovered || variationsArea.containsMouse || badgeArea.containsMouse
                                     || artistLink.hovered || albumLink.hovered
         readonly property bool starred: {
-            Library.starRevision
-            return Library.isStarred(trackId)
+            // The revision in the result, not as a statement of its own: compiled, a
+            // bare read is dropped and the heart would not change until the row is rebuilt.
+            return Library.starRevision >= 0 && Library.isStarred(trackId)
         }
 
         width: list.width - list.sideMargin

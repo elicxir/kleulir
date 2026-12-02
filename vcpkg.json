@@ -5,7 +5,10 @@
     "qtbase",
     "qtdeclarative",
     "qtsvg",
-    "curl",
+    {
+      "name": "curl",
+      "features": ["websockets"]
+    },
     "nlohmann-json"
   ]
 }
