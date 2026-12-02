@@ -38,6 +38,9 @@ QtObject {
         if (status === "connected")
             activeId = id
     }
+    function forget(id) {
+        devices = devices.filter(d => d.id !== id || d.connected || d.id === activeId)
+    }
     function setVolume(volume) {
         devices = devices.map(d => d.id === activeId ? Object.assign({}, d, { volume: volume, muted: false }) : d)
     }

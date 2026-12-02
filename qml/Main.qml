@@ -184,15 +184,18 @@ ApplicationWindow {
             }
         }
 
+        // Over the player bar: where the sound is, when it isn't here.
+        SyncBanner {
+            id: banner
+            Layout.fillWidth: true
+            sync: window.sync
+        }
         PlayerBar {
             Layout.fillWidth: true
+            clearance: banner.visible ? banner.height : 0
             queueOpen: window.queueOpen
             sync: window.sync
             onToggleQueue: window.queueOpen = !window.queueOpen
-        }
-        SyncBanner {
-            Layout.fillWidth: true
-            sync: window.sync
         }
     }
 

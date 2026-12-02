@@ -6,6 +6,7 @@
 #include <QSettings>
 #include <QSysInfo>
 #include <QThreadPool>
+#include <QUrl>
 
 #include "credentials.h"
 
@@ -100,6 +101,26 @@ void Session::setApi(std::shared_ptr<Api> api) {
   api_ = std::move(api);
 }
 
+QString Session::serverName() const {
+  const QString label = serverLabel();
+  if (!label.isEmpty()) return label;
+  const QUrl url(serverUrl());
+  if (url.host().isEmpty()) return serverUrl();
+  return url.port() > 0 ? url.host() + ':' + QString::number(url.port()) : url.host();
+}
+
+QString Session::serverLabel() const { return QSettings().value("server/name").toString(); }
+
+void Session::setServerLabel(const QString& label) {
+  const QString name = label.simplified();
+  if (name == serverLabel()) return;
+  if (name.isEmpty())
+    QSettings().remove("server/name");
+  else
+    QSettings().setValue("server/name", name);
+  emit changed();
+}
+
 void Session::setServerUrl(const QString& url) {
   const QMutexLocker lock(&mutex_);
   serverUrl_ = url;
@@ -160,6 +181,8 @@ void Session::login(const QString& serverUrl, const QString& username, const QSt
       }
       onMain([this, url, username, key, keyId, attempt] {
         if (attempt != attempt_) return;  // logged out, or another login started, meanwhile
+        // A name given to the server belongs to that server.
+        if (QSettings().value("server/url").toString() != url) QSettings().remove("server/name");
         QSettings().setValue("server/url", url);
         QSettings().setValue("server/keyId", keyId);
         if (!credentials::save(url, {username, key}))

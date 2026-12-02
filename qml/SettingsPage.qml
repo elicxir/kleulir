@@ -320,7 +320,7 @@ Flickable {
                     enabled: Audio.replayGain !== "off"
                     opacity: enabled ? 1 : 0.4
 
-                    Slider {
+                    BarSlider {
                         id: preamp
                         implicitWidth: 220
                         implicitHeight: 24
@@ -330,29 +330,10 @@ Flickable {
                         snapMode: Slider.SnapAlways
                         value: Audio.preamp
                         onMoved: Audio.preamp = value
-                        background: Rectangle {
-                            x: preamp.leftPadding
-                            y: preamp.topPadding + (preamp.availableHeight - height) / 2
-                            width: preamp.availableWidth
-                            height: 3
-                            color: Theme.hover
-                            // Filled from the middle: 0 dB is the neutral point.
-                            Rectangle {
-                                readonly property real zero: parent.width / 2
-                                readonly property real at: preamp.visualPosition * parent.width
-                                x: Math.min(zero, at)
-                                width: Math.abs(at - zero)
-                                height: parent.height
-                                color: Theme.text
-                            }
-                        }
-                        handle: Rectangle {
-                            x: preamp.leftPadding + preamp.visualPosition * (preamp.availableWidth - width)
-                            y: preamp.topPadding + (preamp.availableHeight - height) / 2
-                            width: 10
-                            height: 16
-                            color: Theme.text
-                        }
+                        fillColor: Theme.text
+                        fromMiddle: true
+                        alwaysShowHandle: true
+                        handleSize: 14
                     }
                     Text {
                         text: (Audio.preamp > 0 ? "+" : "") + Audio.preamp.toFixed(0) + " dB"
@@ -660,6 +641,27 @@ Flickable {
 
                 Text { text: "Server"; color: Theme.textDim; font.pixelSize: Theme.fontBody }
                 Text { text: Session.serverUrl; color: Theme.text; font.pixelSize: Theme.fontBody }
+
+                Text { text: "Name"; color: Theme.textDim; font.pixelSize: Theme.fontBody }
+                // What kleulir calls the server where it names it (Play on, the strip under
+                // the player bar). Empty: its address.
+                TextField {
+                    id: serverName
+                    implicitWidth: 240
+                    implicitHeight: 32
+                    text: Session.serverLabel
+                    placeholderText: Session.serverName
+                    placeholderTextColor: Theme.textFaint
+                    color: Theme.text
+                    font.pixelSize: Theme.fontBody
+                    maximumLength: 40
+                    selectByMouse: true
+                    onEditingFinished: Session.serverLabel = text
+                    background: Rectangle {
+                        color: Theme.raised
+                        border.color: serverName.activeFocus ? Theme.accent : Theme.line
+                    }
+                }
 
                 Text { text: "User"; color: Theme.textDim; font.pixelSize: Theme.fontBody }
                 Text {

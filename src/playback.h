@@ -107,6 +107,8 @@ class Playback : public QObject {
   // Moves playback to one of devices (connected; this one too), where it goes on from
   // the same place.
   Q_INVOKABLE void transferTo(const QString& id);
+  // Takes a device that isn't connected (and isn't the one playing) off devices.
+  Q_INVOKABLE void forget(const QString& id);
 
  signals:
   void changed();
