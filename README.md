@@ -5,8 +5,10 @@ A music player for Windows that plays from an
 OpenSubsonic-compatible server with extensions for soundtrack collections).
 Written in C++ with Qt 6 (QML); audio is played by [mpv](https://mpv.io/).
 
-Requirements for the client are in [docs/requirements.md](docs/requirements.md)
-(Japanese).
+How to use it is in [docs/manual.md](docs/manual.md). Requirements for the client
+are in [docs/requirements.md](docs/requirements.md) (Japanese).
+
+![Albums](docs/screenshots/albums.png)
 
 ## Building
 

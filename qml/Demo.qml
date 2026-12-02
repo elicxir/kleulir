@@ -18,9 +18,17 @@ import Kleulir
 //   --demo-play                  with --demo-album: also plays it
 //   --demo-gapless               jumps close to the end of the first track
 //   --demo-hide-show             hides to the tray and comes back, as a tray click would
+//   --demo-sync=<scene>[,open]   made-up devices for the remote control (SyncMock.qml)
 Item {
     id: root
     required property var window   // the main window: hide() and bringToFront()
+
+    // The remote control's state for `--demo-sync`; null otherwise.
+    readonly property var sync: value("sync") ? syncMock.createObject(root, { scene: value("sync") }) : null
+    Component {
+        id: syncMock
+        SyncMock {}
+    }
 
     function has(name) {
         return Qt.application.arguments.indexOf("--demo-" + name) >= 0
