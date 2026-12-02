@@ -16,8 +16,7 @@ Item {
     readonly property var sections: info.sections || []
     readonly property string error: info.error || ""
     readonly property bool starred: {
-        Library.starRevision
-        return root.song ? Library.isStarred(root.song.id) : false
+        return Library.starRevision >= 0 && !!root.song && Library.isStarred(root.song.id)
     }
     // The albums that may stand for the track (its own, then its virtual albums), and
     // the one chosen: "" is automatic.

@@ -22,8 +22,7 @@ PopupMenu {
 
     readonly property int picked: tracks.length
     readonly property bool allStarred: {
-        Library.starRevision
-        return picked > 0 && tracks.every(t => Library.isStarred(t.id))
+        return Library.starRevision >= 0 && picked > 0 && tracks.every(t => Library.isStarred(t.id))
     }
 
     PopupMenuItem {

@@ -12,6 +12,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLocale>
+#include <QThreadPool>
 #include <QTimer>
 
 #include "cache.h"
@@ -31,6 +32,17 @@ std::vector<std::string> toStd(const QStringList& ids) {
 }
 
 QString capitalized(const QString& s) { return s.left(1).toUpper() + s.mid(1); }
+
+// Stars and unstars go to the server through this one thread, in order. Never deleted,
+// for the reason Session::async gives.
+QThreadPool* starWrites() {
+  static QThreadPool* const pool = [] {
+    auto* p = new QThreadPool;
+    p->setMaxThreadCount(1);
+    return p;
+  }();
+  return pool;
+}
 
 // A link the server worked out itself (by a rule or a language model), not one a tag or
 // a person states.
@@ -218,6 +230,8 @@ void Library::reset() {
     playlists_.clear();
     emit playlistsChanged();
   }
+  pendingStars_.clear();
+  ++starSession_;
   if (!starred_.isEmpty()) {
     starred_.clear();
     ++starRevision_;
@@ -372,7 +386,8 @@ void Library::absorbStars(const QVariantList& items) {
   for (const QVariant& item : items) {
     const QVariantMap map = item.toMap();
     const QString id = map.value("id").toString();
-    if (id.isEmpty()) continue;
+    // A star still on its way to the server: this answer may have been made before it.
+    if (id.isEmpty() || pendingStars_.contains(id)) continue;
     const bool on = map.value("starred").toBool();
     if (on != starred_.contains(id)) {
       changed = true;
@@ -392,29 +407,62 @@ void Library::setStarred(const QStringList& ids, bool starred) {
   auto api = Session::instance()->api();
   if (!api || ids.isEmpty()) return;
 
-  const auto apply = [this](const QStringList& which, bool on) {
-    for (const QString& id : which) {
-      if (on)
-        starred_.insert(id);
-      else
-        starred_.remove(id);
-    }
-    ++starRevision_;
-    emit starsChanged();
-  };
-  apply(ids, starred);
-  details_.clear();  // their `starred` flags are now out of date
+  // Shown at once; the server is told after.
+  for (const QString& id : ids) {
+    PendingStar& pending = pendingStars_[id];
+    if (pending.count++ == 0) pending.confirmed = starred_.contains(id);
+    if (starred)
+      starred_.insert(id);
+    else
+      starred_.remove(id);
+  }
+  ++starRevision_;
+  emit starsChanged();
 
-  Session::async([this, api, ids, starred, apply] {
+  // One at a time, in the order they were made: a quick star and unstar of the same
+  // song must reach the server in that order, or it would keep the first.
+  const int session = starSession_;
+  starWrites()->start([this, api, ids, starred, session] {
+    QString error;
     try {
       if (starred)
         api->star(toStd(ids));
       else
         api->unstar(toStd(ids));
     } catch (const std::exception& e) {
-      report(e);
-      deliver(api, [ids, starred, apply] { apply(ids, !starred); });
+      error = describe(e);
     }
+    Session::onMain([this, api, ids, starred, session, error] {
+      if (session != starSession_) return;  // logged out since: reset() forgot these
+      const bool current = Session::instance()->api() == api;
+      bool changed = false;
+      for (const QString& id : ids) {
+        const auto found = pendingStars_.find(id);
+        if (found == pendingStars_.end()) continue;
+        if (error.isEmpty()) found->confirmed = starred;
+        if (--found->count > 0) continue;  // a later change is still on its way
+        // The last change of this one is through: show what the server holds, which
+        // undoes the changes it refused.
+        const bool confirmed = found->confirmed;
+        pendingStars_.erase(found);
+        if (current && confirmed != starred_.contains(id)) {
+          if (confirmed)
+            starred_.insert(id);
+          else
+            starred_.remove(id);
+          changed = true;
+        }
+      }
+      if (changed) {
+        ++starRevision_;
+        emit starsChanged();
+      }
+      if (!current) return;
+      if (error.isEmpty())
+        emit starsSaved(ids, starred);
+      else
+        emit problem(error);
+    });
   });
 }
 

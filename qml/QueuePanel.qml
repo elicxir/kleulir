@@ -68,8 +68,7 @@ Rectangle {
             property int row: -1
             readonly property var entry: row >= 0 && row < Player.queue.count ? Player.queue.get(row) : null
             readonly property bool starred: {
-                Library.starRevision
-                return entry ? Library.isStarred(entry.trackId) : false
+                return Library.starRevision >= 0 && !!entry && Library.isStarred(entry.trackId)
             }
             PopupMenuItem {
                 text: "Play"
