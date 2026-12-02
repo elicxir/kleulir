@@ -30,7 +30,7 @@ is your account's, shared by your devices.
 ## The window
 
 - **Sidebar** (left): Back and Forward, Search, and the pages. **Library** has
-  Albums and Artists, plus Folders, Works and Compositions on an eos server.
+  Overview, Albums and Artists, plus Folders, Works and Compositions on an eos server.
   Under your user name are Starred and Playlists. Settings is at the bottom.
 - **Page** (middle): whatever you opened.
 - **Queue** (right): what plays next. Hide or show it with the button at the
@@ -46,6 +46,23 @@ Most names are links. Click an artist to open their page, or an album to open
 the album.
 
 ## Browsing
+
+**Play** and **Add to queue** buttons, wherever they are, play or add in order
+when clicked, and in a random order when held down: the button fills from the
+left while you hold it, and its icon turns to shuffle.
+
+### Overview
+
+The whole library by chance, on one screen:
+
+- At the top, albums picked at random, one at a time, moving on by themselves
+  (not while the pointer is on them). **Play**, **Add to queue** and **Open**
+  act on the one shown; the marks at the bottom right pick another.
+- **Tracks to try**: tracks from anywhere, a new set every few seconds (not
+  while the pointer is on them or a menu is open). The shuffle button picks
+  again.
+- **Albums to explore**: a row of random albums that moves on by itself.
+- **Random album** opens one; **Random mix** plays 100 random tracks.
 
 ### Albums
 
@@ -70,8 +87,8 @@ To act on an album:
 
 ![An album](screenshots/album.png)
 
-At the top are **Play**, **Add to queue**, **Add shuffled** and the heart,
-which stars the album. Below them are the tracks, in the album's order:
+At the top are **Play**, **Add to queue** and the star, which stars the
+album. Below them are the tracks, in the album's order:
 
 - An album with several discs is split by disc.
 - A virtual album is split by the work (game, film, show) each run of tracks
@@ -97,7 +114,7 @@ An artist's page has three parts:
   the shuffle button next to it picks eight others. Picks appear only when the
   artist has more than eight tracks.
 - **Tracks**: every track that credits them, grouped by role (Artist,
-  Composer, ...). **Play all** plays them.
+  Composer, ...). **Play all** plays them; **Add to queue** adds them.
 
 On servers other than eos, the page has the albums only.
 
@@ -105,7 +122,7 @@ On servers other than eos, the page has the albums only.
 
 ![Starred](screenshots/starred.png)
 
-The albums and tracks you've starred. To star something, click the heart on a
+The albums and tracks you've starred. To star something, click the star on a
 track, on an album's page, or in the player bar.
 
 ### Playlists
@@ -119,7 +136,7 @@ track; rename it on its page.
 
 A playlist's page has:
 
-- **Add to queue** and **Add shuffled**.
+- **Play** and **Add to queue**.
 - **Rename**.
 - **Delete**. Click it twice; the first click only asks you to confirm.
 
@@ -222,7 +239,7 @@ To move around the graph:
 
 - **Title**: click it to open the track's details. Click the artist or album
   under it to open their page.
-- **Heart**: stars the playing track.
+- **Star**: stars the playing track.
 - **Previous**: goes back to the previous track. After the first three
   seconds of a track, it restarts the current track instead.
 - **Repeat**: each click moves to the next setting: off, the whole queue, the
