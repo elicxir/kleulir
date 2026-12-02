@@ -203,10 +203,15 @@ ApplicationWindow {
         onClicked: mouse => mouse.button === Qt.BackButton ? Nav.back() : Nav.forward()
     }
 
-    // A call to the server failed: say so, briefly, instead of showing nothing.
+    // A short message: a call to the server failed (say so instead of showing nothing),
+    // or a screenshot was saved.
     Rectangle {
         id: toast
         property string message: ""
+        function show(text) {
+            message = text
+            toastTimer.restart()
+        }
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 100
@@ -234,10 +239,7 @@ ApplicationWindow {
         }
         Connections {
             target: Library
-            function onProblem(message) {
-                toast.message = message
-                toastTimer.restart()
-            }
+            function onProblem(message) { toast.show(message) }
         }
     }
 
@@ -252,5 +254,14 @@ ApplicationWindow {
     Shortcut {
         sequence: "Space"
         onActivated: Player.toggle()
+    }
+    // F12 saves the window as a picture, for showing kleulir to someone (where it went
+    // is in the message); tools/screenshots.ps1 takes the project's own pictures.
+    Shortcut {
+        sequence: "F12"
+        onActivated: {
+            const path = App.saveScreenshot(window)
+            toast.show(path.length > 0 ? "Screenshot saved to " + path : "Could not save the screenshot")
+        }
     }
 }

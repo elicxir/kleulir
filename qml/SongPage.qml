@@ -19,6 +19,16 @@ Item {
         Library.starRevision
         return root.song ? Library.isStarred(root.song.id) : false
     }
+    // The albums that may stand for the track (its own, then its virtual albums), and
+    // the one chosen: "" is automatic.
+    readonly property var albumChoices: info.albumChoices || []
+    readonly property string mainAlbumId: {
+        Library.mainAlbumRevision
+        return root.song ? Library.mainAlbumOf(root.song.id, info.mainAlbumId || "") : ""
+    }
+    // What automatic gives: the first virtual album with a cover, else its own.
+    readonly property var automaticAlbum: albumChoices.find(a => a.kind === "virtual" && a.coverArt)
+                                          || albumChoices[0] || null
 
     function request() {
         loaded = false
@@ -78,8 +88,13 @@ Item {
                     Layout.preferredWidth: 148
                     Layout.preferredHeight: 148
                     Layout.alignment: Qt.AlignTop
-                    title: root.info.album || (root.song ? root.song.title : "")
-                    art: root.info.coverArt || ""
+                    // The album the track is shown with elsewhere (its main album).
+                    readonly property var shown: {
+                        root.mainAlbumId
+                        return root.track ? Player.albumFor(root.track, null) : null
+                    }
+                    title: (shown ? shown.title : root.info.album) || (root.song ? root.song.title : "")
+                    art: (shown ? shown.coverArt : root.info.coverArt) || ""
                     shadow: true
                 }
 
@@ -184,6 +199,83 @@ Item {
                             implicitHeight: 26
                             onClicked: Nav.go({ page: "graph", seed: "song:" + root.song.id,
                                                 seedLabel: root.info.title || "", mode: "related" })
+                        }
+                    }
+                }
+            }
+
+            // ---- the album that stands for it (eos) ----
+            ColumnLayout {
+                visible: root.loaded && root.albumChoices.length > 1
+                         && Session.serverFeatures.indexOf("mainAlbum") >= 0
+                Layout.fillWidth: true
+                spacing: 8
+
+                Heading {
+                    text: "Main album"
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "The album this track is shown with in the queue, the player, picks and track lists, on every device. Automatic takes its first virtual album."
+                          + (Session.admin ? "" : " Only an administrator can change it.")
+                    color: Theme.textDim
+                    font.pixelSize: Theme.fontBody
+                    wrapMode: Text.Wrap
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    spacing: 8
+                    Repeater {
+                        model: root.automaticAlbum
+                               ? [{ id: "", title: "Automatic", note: root.automaticAlbum.title,
+                                    coverArt: root.automaticAlbum.coverArt }]
+                                 .concat(root.albumChoices.map(a => ({
+                                     id: a.id, title: a.title, coverArt: a.coverArt,
+                                     note: a.kind === "virtual" ? "Virtual album" : "Album of the file" })))
+                               : []
+                        delegate: AbstractButton {
+                            id: choice
+                            required property var modelData
+                            readonly property bool selected: root.mainAlbumId === modelData.id
+                            width: 280
+                            height: 60
+                            hoverEnabled: true
+                            enabled: Session.admin || selected
+                            onClicked: if (!selected) Library.setMainAlbum(root.song.id, modelData.id)
+                            background: Rectangle {
+                                color: choice.selected ? Theme.hover : choice.hovered && Session.admin ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
+                                border.color: choice.selected ? Theme.accent : Theme.line
+                            }
+                            contentItem: RowLayout {
+                                spacing: 10
+                                Item { Layout.preferredWidth: 0 }
+                                Cover {
+                                    Layout.preferredWidth: 44
+                                    Layout.preferredHeight: 44
+                                    title: choice.modelData.note || choice.modelData.title
+                                    art: choice.modelData.coverArt || ""
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 2
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: choice.modelData.title
+                                        color: choice.selected ? Theme.text : Theme.textDim
+                                        font.pixelSize: Theme.fontBody
+                                        font.weight: choice.selected ? Font.DemiBold : Font.Normal
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: choice.modelData.note
+                                        color: Theme.textFaint
+                                        font.pixelSize: Theme.fontSmall
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                            }
                         }
                     }
                 }

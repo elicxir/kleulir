@@ -4,6 +4,7 @@
 #include <QQuickTextureFactory>
 #include <QRegularExpression>
 #include <QRunnable>
+#include <QThread>
 #include <QThreadPool>
 
 #include <algorithm>
@@ -34,8 +35,21 @@ QThreadPool* pool() {
   return p;
 }
 
-QImage load(const QString& id, const QSize& requestedSize) {
+// Covers asked for while kleulir is still signing in (on start-up the album list from
+// last run shows at once) wait for the session, or they would come back empty. Gives
+// up after a while (offline, signed out); the Cover then asks again once it is ready.
+std::shared_ptr<eos::client::Api> waitForApi() {
+  for (int waited = 0; waited < 15000; waited += 100) {
+    if (auto api = Session::instance()->api()) return api;
+    QThread::msleep(100);
+  }
+  return Session::instance()->api();
+}
+
+QImage load(const QString& request, const QSize& requestedSize) {
   QImage image;
+  // "?retry=n" only makes the Cover's second request a new one for Qt's image cache.
+  const QString id = request.section('?', 0, 0);
   if (id.isEmpty()) return image;
 
   // A few fixed sizes, so the same file serves every place a cover is shown at
@@ -49,7 +63,7 @@ QImage load(const QString& id, const QSize& requestedSize) {
 
   // The session hands out its own copy of the pointer: it may log out while this
   // request is in flight.
-  if (const auto api = Session::instance()->api()) {
+  if (const auto api = waitForApi()) {
     try {
       const auto bytes = api->cover_art(id.toStdString(), px);
       const QByteArray data(bytes.data.data(), static_cast<qsizetype>(bytes.data.size()));

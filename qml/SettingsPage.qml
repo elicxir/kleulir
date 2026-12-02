@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import Qt.labs.platform as Platform
 import Kleulir
 
 Flickable {
@@ -144,17 +145,18 @@ Flickable {
                 Layout.topMargin: 6
 
                 Text {
-                    text: "Queue covers"
+                    text: "Track covers"
                     color: Theme.textDim
                     font.pixelSize: Theme.fontBody
                 }
                 Segmented {
-                    options: [{ key: "played", label: "Album played from" }, { key: "own", label: "Track's own album" }]
+                    options: [{ key: "played", label: "Album played from" }, { key: "main", label: "Main album" },
+                              { key: "own", label: "File's album" }]
                     current: App.queueCover
                     onPicked: key => App.queueCover = key
                 }
                 Text {
-                    text: "A track queued from a virtual album shows that album's cover, or the one its file belongs to. Applies to tracks queued from now on."
+                    text: "The album a track shows with in the queue, the player, picks and track lists. Main album: the first virtual album it is on, else its file's. Applies to tracks queued from now on."
                     color: Theme.textFaint
                     font.pixelSize: Theme.fontSmall
                     Layout.fillWidth: true
@@ -594,6 +596,52 @@ Flickable {
                 text: "Start kleulir with Windows" + (App.closeToTray ? ", hidden in the tray" : "")
                 checked: App.startWithWindows
                 onToggled: App.startWithWindows = checked
+            }
+        }
+
+        Divider {}
+
+        // ---- Screenshots -----------------------------------------------------
+        ColumnLayout {
+            spacing: 8
+
+            SectionTitle { text: "Screenshots" }
+            Hint { text: "F12 saves the window as a picture in this folder. When kleulir can't write there (Windows' controlled folder access can keep it out), the picture goes elsewhere and the message says where." }
+
+            RowLayout {
+                Layout.topMargin: 4
+                Layout.fillWidth: true
+                spacing: Theme.gap
+                Text {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 0
+                    text: App.screenshotFolder.length > 0 ? App.screenshotFolder : "Pictures\\kleulir"
+                    color: Theme.text
+                    font.pixelSize: Theme.fontBody
+                    elide: Text.ElideMiddle
+                }
+                OutlineButton {
+                    implicitHeight: 34
+                    text: "Choose…"
+                    onClicked: {
+                        folderDialog.currentFolder = App.screenshotFolder.length > 0
+                            ? "file:///" + App.screenshotFolder.replace(/\\/g, "/")
+                            : Platform.StandardPaths.writableLocation(Platform.StandardPaths.PicturesLocation)
+                        folderDialog.open()
+                    }
+                }
+                OutlineButton {
+                    visible: App.screenshotFolder.length > 0
+                    implicitHeight: 34
+                    text: "Default"
+                    onClicked: App.screenshotFolder = ""
+                }
+            }
+
+            Platform.FolderDialog {
+                id: folderDialog
+                title: "Folder for screenshots"
+                onAccepted: App.screenshotFolder = folder.toString()
             }
         }
 

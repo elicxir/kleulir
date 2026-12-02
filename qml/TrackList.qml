@@ -177,6 +177,14 @@ ListView {
         required property int variations
         required property string badge    // e.g. the arrangement, on the variations list
         readonly property var track: index < list.tracks.length ? list.tracks[index] : null
+        // The album named after the artist: the one the track is shown with everywhere
+        // (its main album, by the Track covers setting), its name and link together.
+        readonly property var shownAlbum: {
+            if (!list.showAlbum || !track)
+                return { id: "", title: albumTitle }
+            Library.albums   // the virtual albums' names come from the library list
+            return Player.albumFor(track, null)
+        }
         readonly property bool isCurrent: Player.current !== null && Player.current.trackId === trackId
         readonly property bool isSelected: list.isSelected(index)
         readonly property bool hot: rowArea.containsMouse || starButton.hovered || moreButton.hovered || variationsArea.containsMouse || badgeArea.containsMouse
@@ -350,9 +358,9 @@ ListView {
                 Layout.minimumWidth: list.artistWidth
                 Layout.maximumWidth: list.artistWidth
                 spacing: 0
-                readonly property bool withAlbum: list.showAlbum && row.albumTitle.length > 0
+                readonly property bool withAlbum: list.showAlbum && row.shownAlbum.title.length > 0
                 readonly property bool artistLink: !!row.track && !!row.track.artistId
-                readonly property bool albumLink: !!row.track && !!row.track.albumId
+                readonly property bool albumLink: row.shownAlbum.id.length > 0
                 LinkText {
                     id: artistLink
                     Layout.maximumWidth: byline.withAlbum ? list.artistWidth * 0.45 : list.artistWidth
@@ -371,10 +379,10 @@ ListView {
                     id: albumLink
                     visible: byline.withAlbum
                     Layout.fillWidth: true
-                    text: row.albumTitle
+                    text: row.shownAlbum.title
                     linked: byline.albumLink
                     font.pixelSize: Theme.fontBody
-                    onClicked: Nav.openAlbumId(row.track.albumId, row.albumTitle)
+                    onClicked: Nav.openAlbumId(row.shownAlbum.id, row.shownAlbum.title)
                 }
                 Item { Layout.fillWidth: true; visible: !byline.withAlbum }
             }

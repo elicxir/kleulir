@@ -5,10 +5,12 @@
 #include <QFont>
 #include <QFontDatabase>
 #include <QClipboard>
+#include <QDateTime>
 #include <QGuiApplication>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QPointer>
+#include <QImage>
 #include <QDir>
 #include <QFile>
 #include <QProcess>
@@ -16,6 +18,7 @@
 #include <QStandardPaths>
 #include <QStyleHints>
 #include <QSettings>
+#include <QUrl>
 
 #include <cmath>
 
@@ -167,12 +170,25 @@ void App::setArtistColumnWidth(int pixels) {
 
 QString App::queueCover() const {
   const QString source = settings().value("queue/cover", "played").toString();
-  return source == "own" ? source : QStringLiteral("played");
+  return source == "own" || source == "main" ? source : QStringLiteral("played");
 }
 
 void App::setQueueCover(const QString& source) {
-  if (source == queueCover() || (source != "own" && source != "played")) return;
+  if (source == queueCover() || (source != "own" && source != "main" && source != "played")) return;
   settings().setValue("queue/cover", source);
+  emit changed();
+}
+
+QString App::screenshotFolder() const { return settings().value("screenshots/folder").toString(); }
+
+void App::setScreenshotFolder(const QString& folder) {
+  QString path = folder.startsWith("file:") ? QUrl(folder).toLocalFile() : folder;
+  if (!path.isEmpty()) path = QDir::toNativeSeparators(QDir::cleanPath(path));
+  if (path == screenshotFolder()) return;
+  if (path.isEmpty())
+    settings().remove("screenshots/folder");
+  else
+    settings().setValue("screenshots/folder", path);
   emit changed();
 }
 
@@ -215,6 +231,27 @@ void App::setStartWithWindows(bool on) {
 }
 
 void App::copyText(const QString& text) const { QGuiApplication::clipboard()->setText(text); }
+
+QString App::saveScreenshot(QQuickWindow* window) const {
+  if (!window) return {};
+  const QImage image = window->grabWindow();
+  if (image.isNull()) return {};
+  const QString name = "kleulir-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss");
+  // The chosen folder, else Pictures. Windows' controlled folder access keeps programs
+  // it does not know out of Pictures (and others), so failing those, kleulir's own
+  // data folder.
+  QStringList folders;
+  if (!screenshotFolder().isEmpty()) folders << QDir::fromNativeSeparators(screenshotFolder());
+  folders << QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) + "/kleulir"
+          << QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/screenshots";
+  for (const QString& folder : folders) {
+    if (!QDir().mkpath(folder)) continue;
+    QString path = folder + "/" + name + ".png";
+    for (int n = 2; QFile::exists(path); ++n) path = folder + "/" + name + "-" + QString::number(n) + ".png";
+    if (image.save(path)) return QDir::toNativeSeparators(path);
+  }
+  return {};
+}
 
 void App::restart() {
   QProcess::startDetached(QCoreApplication::applicationFilePath(), {});

@@ -37,18 +37,48 @@ QtObject {
 
     // ---- entries -----------------------------------------------------------
 
+    // The album a track is shown with, as { id, title, coverArt }: its name, link and
+    // cover agree. `album` is where it was played from, or null. By App.queueCover:
+    //   "played"  that album, else the main album
+    //   "main"    the main album: the one chosen for it (on its page), else the first
+    //             virtual album it is on (eos says which) that has a cover, else the
+    //             album its file is in
+    //   "own"     the album its file is in
+    function albumFor(track, album) {
+        const own = {
+            id: track.albumId || (album ? album.id : "") || "",
+            title: track.album || (album ? album.title : "") || "",
+            coverArt: track.coverArt || (album ? album.coverArt : "") || ""
+        }
+        if (App.queueCover === "own")
+            return own
+        if (App.queueCover === "played" && album && album.coverArt)
+            return { id: album.id, title: album.title, coverArt: album.coverArt }
+        Library.mainAlbumRevision   // a choice made here since the track was loaded
+        const chosen = Library.mainAlbumOf(track.id || "", track.mainAlbumId || "")
+        if (chosen.length > 0) {
+            const m = Library.albumById(chosen)
+            if (m.id)
+                return { id: m.id, title: m.title, coverArt: m.coverArt || own.coverArt }
+        }
+        for (const id of (track.virtualAlbumIds || [])) {
+            const v = Library.albumById(id)
+            if (v.coverArt)
+                return { id: v.id, title: v.title, coverArt: v.coverArt }
+        }
+        return own
+    }
+
     function entryFor(track, album) {
+        const shown = albumFor(track, album)
         return {
             uid: nextUid++,
             trackId: track.id, title: track.title, artist: track.artist,
             artistId: track.artistId || "", artistName: track.artistName || track.artist || "",
             duration: track.duration,
-            album: track.album || (album ? album.title : "") || "",
-            albumId: track.albumId || (album ? album.id : "") || "",
-            // Played from an album (a virtual one has its own cover): that album's
-            // cover, unless the setting asks for the track's own.
-            coverArt: (album && App.queueCover === "played" ? album.coverArt : "")
-                      || track.coverArt || (album ? album.coverArt : "") || "",
+            album: shown.title,
+            albumId: shown.id,
+            coverArt: shown.coverArt,
             gain: track.gain || 0
         }
     }
