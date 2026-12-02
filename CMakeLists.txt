@@ -21,9 +21,8 @@ qt_add_executable(kleulir WIN32
   assets/kleulir.rc   # the icon of the .exe (assets/make_icon.py draws it)
 )
 
-# Singletons. Player stands in for libeos' queue and controller until they exist;
-# the pages only talk to it, so swapping it for a C++ type later does not touch
-# the screens.
+# Singletons. Player is the pages' view of the queue; the queue and the playing
+# itself are Playback's (libeos' Player).
 set_source_files_properties(
   qml/Theme.qml
   qml/Player.qml
@@ -43,7 +42,8 @@ qt_add_qml_module(kleulir
     src/app.h src/app.cpp
     src/audio.h src/audio.cpp
     src/audiobackend.h
-    src/mpvbackend.h src/mpvbackend.cpp
+    src/backendoutput.h src/backendoutput.cpp
+    src/playback.h src/playback.cpp
     src/winrtbackend.h src/winrtbackend.cpp
     src/mediakeys.h src/mediakeys.cpp
   RESOURCES

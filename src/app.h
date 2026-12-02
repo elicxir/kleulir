@@ -87,8 +87,11 @@ class App : public QObject {
 
   // Small state files under %LOCALAPPDATA% (the play queue). `name` is a plain
   // word; the text is whatever the caller wants back.
-  Q_INVOKABLE QString readState(const QString& name) const;
-  Q_INVOKABLE void writeState(const QString& name, const QString& text) const;
+  Q_INVOKABLE QString readState(const QString& name) const { return loadState(name); }
+  Q_INVOKABLE void writeState(const QString& name, const QString& text) const { saveState(name, text); }
+  // The same, for C++ (any thread).
+  static QString loadState(const QString& name);
+  static void saveState(const QString& name, const QString& text);
 
  signals:
   void changed();
