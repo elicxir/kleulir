@@ -7,7 +7,8 @@ Rectangle {
     id: root
     property bool queueOpen: true
     signal toggleQueue()
-    // The shared remote control's state; null without one (SyncMock.qml for now).
+    // The shared remote control (SyncLive.qml, or SyncMock.qml in a demo run); null
+    // when nothing is shared. Where another device plays, SyncBanner says so.
     property var sync: null
     // Another device makes the sound: the controls act on it.
     readonly property bool remote: sync !== null && sync.remote
@@ -92,16 +93,6 @@ Rectangle {
                         font.pixelSize: Theme.fontSmall
                         onClicked: Nav.openAlbumId(Player.current.albumId, Player.current.album)
                     }
-                }
-                // Another of the user's devices makes the sound; this one is its remote.
-                // Click: play here instead.
-                LinkText {
-                    Layout.fillWidth: true
-                    visible: Playback.activeDeviceName.length > 0
-                    text: "Playing on " + Playback.activeDeviceName + " · play here"
-                    linked: true
-                    font.pixelSize: Theme.fontSmall
-                    onClicked: Playback.playHere()
                 }
             }
             IconButton {
@@ -194,9 +185,11 @@ Rectangle {
                     enabled: Player.current !== null
                     from: 0
                     to: Math.max(1, Player.duration)
-                    // While dragging, the handle follows the pointer, not the clock.
+                    // While dragging, the handle follows the pointer, not the clock. It reads
+                    // the duration too: a position set before the duration was known was
+                    // clamped to the old end, and a paused track would not move it again.
                     Binding on value {
-                        value: Player.position
+                        value: Player.duration >= 0 ? Player.position : 0
                         when: !seek.pressed
                     }
                     onPressedChanged: if (!pressed) Player.seek(value)

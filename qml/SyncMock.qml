@@ -1,10 +1,9 @@
 import QtQuick
 import Kleulir
 
-// Stand-in for the shared remote control (libeos' SyncClient / Player) until it is
-// wired up: made only by `--demo-sync=<scene>[,open]` (Demo.qml), so the device
-// picker and the banner can be looked at and clicked through. Its shape is the one
-// the real object is meant to have, so the UI should carry over.
+// Made-up devices for the device picker and the banner, in the shape of SyncLive.qml
+// (the real one): made only by `--demo-sync=<scene>[,open]` (Demo.qml), so every
+// case can be looked at and clicked through without other devices at hand.
 //
 //   here     this computer plays; a Pi and a laptop are known
 //   remote   the Pi plays; this computer is its remote control
@@ -33,6 +32,7 @@ QtObject {
     // Another device makes the sound; this one sends commands.
     readonly property bool remote: active !== null && active.id !== thisId
     readonly property bool shared: devices.some(d => d.id !== thisId && d.connected)
+    property bool playing: true
 
     function transfer(id) {
         if (status === "connected")

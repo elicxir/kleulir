@@ -187,14 +187,19 @@ ApplicationWindow {
         PlayerBar {
             Layout.fillWidth: true
             queueOpen: window.queueOpen
-            sync: demo.sync
+            sync: window.sync
             onToggleQueue: window.queueOpen = !window.queueOpen
         }
         SyncBanner {
             Layout.fillWidth: true
-            sync: demo.sync
+            sync: window.sync
         }
     }
+
+    // The shared remote control: made-up devices in a `--demo-sync` run, else the
+    // server's; none when nothing is shared (a plain OpenSubsonic server).
+    SyncLive { id: liveSync }
+    readonly property var sync: demo.sync ? demo.sync : liveSync.available ? liveSync : null
 
     // `--demo-*` options, for screenshot runs.
     Demo {

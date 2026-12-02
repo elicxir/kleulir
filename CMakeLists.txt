@@ -94,6 +94,7 @@ qt_add_qml_module(kleulir
     qml/OutlineButton.qml
     qml/Demo.qml
     qml/SyncMock.qml
+    qml/SyncLive.qml
     qml/DevicePicker.qml
     qml/SyncBanner.qml
 )
