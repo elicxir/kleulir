@@ -110,6 +110,8 @@ QString describe(const std::exception& e) {
 
 }  // namespace
 
+QVariantMap Library::trackOf(const Song& song) { return trackMap(song, {}); }
+
 QVariantMap Library::albumById(const QString& id) const {
   if (id.isEmpty()) return {};
   for (const QVariant& a : albums_) {
