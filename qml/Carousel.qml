@@ -12,7 +12,7 @@ import Kleulir
 Item {
     id: root
     property var albums: []
-    property int interval: 5000
+    property int interval: 7500
     // Play or Add to queue on a slide: mode "play" | "playShuffled" | "queue" |
     // "queueShuffled". The album is as listed: it has no tracks yet.
     signal act(var album, string mode)
