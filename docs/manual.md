@@ -24,8 +24,10 @@ If the server can't be reached, the sign-in page shows the saved server with
 
 **Settings → Account** shows the server, your user name and the server type:
 **eos** (the extended pages are there) or **OpenSubsonic** (the standard ones
-only). **Log out** returns you to the sign-in page. The queue stays: on eos it
-is your account's, shared by your devices.
+only). **Name** gives the server a name of your own (say, "Home"), which
+kleulir uses in place of its address where it mentions the server.
+**Log out** returns you to the sign-in page. The queue stays: on eos it is your
+account's, shared by your devices.
 
 ## The window
 
@@ -282,10 +284,11 @@ remote control. Play, pause, the seek bar, Next and Previous, the queue and the
 volume all act on the device that plays.
 
 - Click **Devices** in the player bar for **Play on**: this computer, the
-  device playing (with its volume), and the others. Click one to move
+  device playing (with its volume slider), and the others. Click one to move
   playback there; it goes on from the same place. Devices that are offline
-  can't be picked.
-- While another device plays, a strip under the player bar says **Playing on**
+  can't be picked; point at one and click **×** to forget it, if you no longer
+  use it. It comes back if it connects again.
+- While another device plays, a strip over the player bar says **Playing on**
   that device, with **Play here** to bring the sound back to this computer.
 - If the device playing loses its connection, the strip turns yellow. It
   stays the playing device, and its place is kept, until it's back or you
@@ -295,8 +298,9 @@ volume all act on the device that plays.
   it's back.
 - Pressing Play when no device is playing makes this computer the one.
 
-The bottom of **Play on** shows whether the server is reached. On a plain
-OpenSubsonic server nothing is shared, and the Devices button isn't there.
+When the server can't be reached, the bottom of **Play on** says why. On a
+plain OpenSubsonic server nothing is shared, and the Devices button isn't
+there.
 
 ### Media keys and Windows
 

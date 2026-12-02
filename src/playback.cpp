@@ -439,3 +439,6 @@ void Playback::transferTo(const QString& id) {
   // The server moves the place over and tells every device; this one then follows.
   if (auto* sync = player_->sync()) sync->transfer(id.toStdString());
 }
+void Playback::forget(const QString& id) {
+  if (auto* sync = player_ ? player_->sync() : nullptr) sync->forget(id.toStdString());
+}

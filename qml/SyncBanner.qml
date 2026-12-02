@@ -3,7 +3,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Kleulir
 
-// The strip under the player bar that says where the sound is when it isn't here,
+// The strip over the player bar that says where the sound is when it isn't here,
 // or that the shared state can't be reached. Hidden while this computer plays and is
 // connected. `sync` is the remote control (SyncLive.qml, or SyncMock.qml in a demo).
 Rectangle {
@@ -55,9 +55,9 @@ Rectangle {
             text: root.mode === "remote" ? "Playing on " + root.active.name
                   : root.mode === "lost" ? "Lost contact with " + root.active.name + ". Its place in the queue is kept."
                   : root.mode === "offline"
-                    ? (root.sync.remote && root.active ? "Can't reach the server, so " + root.active.name + " can't be controlled until it's back."
-                                        : "Can't reach the server. Playing on here; the queue can't be changed until it's back.")
-                  : root.mode === "refused" ? "The server refused this computer's key, so playback isn't shared. Log out and sign in again."
+                    ? (root.sync.remote && root.active ? "Can't reach " + root.sync.server + ", so " + root.active.name + " can't be controlled until it's back."
+                                        : "Can't reach " + root.sync.server + ". Playing on here; the queue can't be changed until it's back.")
+                  : root.mode === "refused" ? root.sync.server + " refused this computer's key, so playback isn't shared. Log out and sign in again."
                   : ""
             color: root.ink
             font.pixelSize: Theme.fontSmall

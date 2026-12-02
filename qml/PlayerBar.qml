@@ -13,6 +13,8 @@ Rectangle {
     // Another device makes the sound: the controls act on it.
     readonly property bool remote: sync !== null && sync.remote
     readonly property string remoteName: remote ? sync.active.name : ""
+    // Room taken just above the bar (the strip): popups open over it.
+    property int clearance: 0
 
     color: Theme.panel
     implicitHeight: 84
@@ -178,7 +180,7 @@ Rectangle {
                     font.features: { "tnum": 1 }
                     horizontalAlignment: Text.AlignRight
                 }
-                Slider {
+                BarSlider {
                     id: seek
                     Layout.fillWidth: true
                     implicitHeight: 20
@@ -193,27 +195,7 @@ Rectangle {
                         when: !seek.pressed
                     }
                     onPressedChanged: if (!pressed) Player.seek(value)
-
-                    background: Rectangle {
-                        x: seek.leftPadding
-                        y: seek.topPadding + seek.availableHeight / 2 - height / 2
-                        width: seek.availableWidth
-                        height: 3
-                        color: Theme.hover
-                        Rectangle {
-                            width: seek.visualPosition * parent.width
-                            height: parent.height
-                            color: seek.enabled ? Theme.text : Theme.textFaint
-                        }
-                    }
-                    handle: Rectangle {
-                        x: seek.leftPadding + seek.visualPosition * (seek.availableWidth - width)
-                        y: seek.topPadding + seek.availableHeight / 2 - height / 2
-                        width: 3
-                        height: 13
-                        color: Theme.text
-                        visible: seek.enabled && (seek.hovered || seek.pressed)
-                    }
+                    fillColor: enabled ? Theme.text : Theme.textFaint
                 }
                 Text {
                     Layout.preferredWidth: 40
@@ -238,7 +220,7 @@ Rectangle {
                 tip: root.remote ? "Volume on " + root.remoteName : Player.muted ? "Unmute" : "Mute"
                 onClicked: Player.setMuted(!Player.muted)
             }
-            Slider {
+            BarSlider {
                 id: volume
                 Layout.preferredWidth: 96
                 implicitHeight: 20
@@ -258,27 +240,7 @@ Rectangle {
                 ToolTip.visible: root.remote && hovered
                 ToolTip.delay: 600
                 ToolTip.text: "Volume on " + root.remoteName
-                background: Rectangle {
-                    x: volume.leftPadding
-                    y: volume.topPadding + volume.availableHeight / 2 - height / 2
-                    width: volume.availableWidth
-                    height: 3
-                    color: Theme.hover
-                    Rectangle {
-                        width: volume.visualPosition * parent.width
-                        height: parent.height
-                        color: Player.muted ? Theme.textFaint
-                               : volume.hovered || volume.pressed ? Theme.text : Theme.textDim
-                    }
-                }
-                handle: Rectangle {
-                    x: volume.leftPadding + volume.visualPosition * (volume.availableWidth - width)
-                    y: volume.topPadding + volume.availableHeight / 2 - height / 2
-                    width: 3
-                    height: 13
-                    color: Theme.text
-                    visible: volume.hovered || volume.pressed
-                }
+                fillColor: Player.muted ? Theme.textFaint : hovered || pressed ? Theme.text : Theme.textDim
             }
             IconButton {
                 id: devicesButton
@@ -293,9 +255,10 @@ Rectangle {
                 DevicePicker {
                     id: picker
                     sync: root.sync
-                    // Above the button, its right edge on the button's.
+                    // Above the bar (and the strip over it), its right edge on the button's.
                     x: devicesButton.width - width
-                    y: -height - 8
+                    // (The button sits in the middle of the bar.)
+                    y: -height - 8 - root.clearance - (root.height - devicesButton.height) / 2
                 }
                 // `--demo-sync=<scene>,open`: shown at start, for a screenshot.
                 Timer {

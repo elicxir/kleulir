@@ -44,15 +44,21 @@ Popup {
             delegate: DeviceRow {}
         }
 
+        Item {
+            visible: root.online
+            implicitHeight: Theme.gap
+        }
         Rectangle {
+            visible: !root.online
             Layout.fillWidth: true
             Layout.topMargin: Theme.gap
             implicitHeight: 1
             color: Theme.line
         }
 
-        // Where the shared state comes from, and whether it can be reached.
+        // Why playback can't move just now (nothing when all is well).
         RowLayout {
+            visible: !root.online
             Layout.fillWidth: true
             Layout.margins: 12
             Layout.leftMargin: Theme.pad
@@ -61,12 +67,11 @@ Popup {
                 implicitWidth: 7
                 implicitHeight: 7
                 radius: 3.5
-                color: root.online ? Theme.accent : Theme.estimated
+                color: Theme.estimated
             }
             Text {
                 Layout.fillWidth: true
-                text: !root.sync ? ""
-                      : root.online ? "Connected to " + root.sync.server
+                text: !root.sync || root.online ? ""
                       : root.sync.status === "unauthorized" ? root.sync.server + " refused this computer's key. Log out and sign in again to share playback."
                       : root.sync.status === "unsupported" ? "This build of kleulir can't share playback."
                       : "Can't reach " + root.sync.server + ". Trying again. Playback can't move until then."
@@ -87,14 +92,18 @@ Popup {
         readonly property bool lost: isActive && !modelData.connected
         // Offline, the other devices' state is not known: all of them look offline.
         readonly property bool reachable: modelData.connected && (root.online || isSelf)
+        // A device that is gone can be taken off the list (not the one playing).
+        readonly property bool forgettable: root.online && !isSelf && !isActive && !modelData.connected
 
         Layout.fillWidth: true
         implicitHeight: body.implicitHeight + 16
         hoverEnabled: true
-        enabled: pickable
+        // Not `enabled: pickable`: that would also turn off the volume slider in the row.
         Accessible.name: modelData.name
 
         onClicked: {
+            if (!pickable)
+                return
             root.sync.transfer(modelData.id)
             root.close()
         }
@@ -152,6 +161,13 @@ Popup {
                     size: 16
                     color: Theme.accent
                 }
+                IconButton {
+                    visible: row.forgettable && row.hovered
+                    glyph: "close"
+                    glyphSize: 16
+                    tip: "Forget this device"
+                    onClicked: root.sync.forget(row.modelData.id)
+                }
             }
 
             // The playing device's volume, from whichever device this is.
@@ -166,7 +182,7 @@ Popup {
                     size: 16
                     color: Theme.textDim
                 }
-                Slider {
+                BarSlider {
                     id: volume
                     Layout.fillWidth: true
                     implicitHeight: 20
@@ -174,26 +190,6 @@ Popup {
                     to: 100
                     value: row.modelData.volume
                     onMoved: root.sync.setVolume(Math.round(value))
-                    background: Rectangle {
-                        x: volume.leftPadding
-                        y: volume.topPadding + volume.availableHeight / 2 - height / 2
-                        width: volume.availableWidth
-                        height: 3
-                        color: Theme.hover
-                        Rectangle {
-                            width: volume.visualPosition * parent.width
-                            height: parent.height
-                            color: volume.hovered || volume.pressed ? Theme.text : Theme.textDim
-                        }
-                    }
-                    handle: Rectangle {
-                        x: volume.leftPadding + volume.visualPosition * (volume.availableWidth - width)
-                        y: volume.topPadding + volume.availableHeight / 2 - height / 2
-                        width: 3
-                        height: 13
-                        color: Theme.text
-                        visible: volume.hovered || volume.pressed
-                    }
                 }
                 Text {
                     text: row.modelData.volume

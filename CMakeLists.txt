@@ -95,6 +95,7 @@ qt_add_qml_module(kleulir
     qml/Heading.qml
     qml/PlayButton.qml
     qml/OutlineButton.qml
+    qml/BarSlider.qml
     qml/Demo.qml
     qml/SyncMock.qml
     qml/SyncLive.qml

@@ -22,6 +22,11 @@ class Session : public QObject {
   QML_SINGLETON
   Q_PROPERTY(State state READ state NOTIFY changed)
   Q_PROPERTY(QString serverUrl READ serverUrl NOTIFY changed)
+  // What the window calls the server: the name given in Settings, else its host and
+  // port (an IP address, often).
+  Q_PROPERTY(QString serverName READ serverName NOTIFY changed)
+  // The name given in Settings, "" for none. Kept until another server is signed in to.
+  Q_PROPERTY(QString serverLabel READ serverLabel WRITE setServerLabel NOTIFY changed)
   Q_PROPERTY(QString username READ username NOTIFY changed)
   Q_PROPERTY(bool admin READ admin NOTIFY changed)
   // false on a plain OpenSubsonic server: no /ext, so no folders, works or sync.
@@ -43,6 +48,9 @@ class Session : public QObject {
   State state() const { return state_; }
   // serverUrl() and api() may be called from any thread; the rest is for the main thread.
   QString serverUrl() const;
+  QString serverName() const;
+  QString serverLabel() const;
+  void setServerLabel(const QString& label);
   QString username() const { return username_; }
   bool admin() const { return admin_; }
   bool eosFeatures() const { return eosFeatures_; }
