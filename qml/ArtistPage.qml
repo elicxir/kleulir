@@ -165,6 +165,7 @@ Item {
                     Layout.preferredHeight: 196
                     showYear: true
                     albums: root.albums
+                    autoScroll: true
                 }
 
                 RowLayout {
