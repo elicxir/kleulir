@@ -12,8 +12,7 @@ Rectangle {
     implicitHeight: 84
 
     readonly property bool starred: {
-        Library.starRevision
-        return Player.current ? Library.isStarred(Player.current.trackId) : false
+        return Library.starRevision >= 0 && !!Player.current && Library.isStarred(Player.current.trackId)
     }
     readonly property int sideWidth: 300   // equal sides keep the transport centred
 

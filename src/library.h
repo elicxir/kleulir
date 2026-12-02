@@ -33,6 +33,8 @@ class Library : public QObject {
   Q_PROPERTY(bool loading READ loading NOTIFY statusChanged)
   Q_PROPERTY(QString error READ error NOTIFY statusChanged)
   // Bumped whenever a star changes; bindings that call isStarred() read it to re-run.
+  // Read it in the result (`Library.starRevision >= 0 && Library.isStarred(id)`): a
+  // compiled binding drops a bare read standing as a statement of its own.
   Q_PROPERTY(int starRevision READ starRevision NOTIFY starsChanged)
   // Goes up whenever a song's main album is set or cleared here.
   Q_PROPERTY(int mainAlbumRevision READ mainAlbumRevision NOTIFY mainAlbumsChanged)
@@ -74,7 +76,8 @@ class Library : public QObject {
   Q_INVOKABLE QString mainAlbumOf(const QString& songId, const QString& known) const;
   // Sets it, or clears it with "". Shown at once; put back if the server refuses.
   Q_INVOKABLE void setMainAlbum(const QString& songId, const QString& albumId);
-  // Songs or albums. Shown at once; put back if the server refuses.
+  // Songs or albums. Shown at once; put back if the server refuses. starsSaved says
+  // when the server has it.
   Q_INVOKABLE void setStarred(const QStringList& ids, bool starred);
 
   // Answers with searchLoaded: albums and songs (shaped like the lists above; a
@@ -149,6 +152,9 @@ class Library : public QObject {
   void albumLoaded(const QString& id, const QVariantMap& album);
   void albumFailed(const QString& id, const QString& message);
   void starsChanged();
+  // A setStarred() the server has taken: a list of what is starred, asked for from now
+  // on, has it.
+  void starsSaved(const QStringList& ids, bool starred);
   void mainAlbumsChanged();
   void searchLoaded(const QString& query, const QVariantMap& result);
   void artistsChanged();
@@ -193,6 +199,14 @@ class Library : public QObject {
   QHash<QString, QVariantMap> details_;  // albums already fetched this run
   QSet<QString> starred_;
   int starRevision_ = 0;
+  // Ids whose star is still on its way to the server: answers made meanwhile may not
+  // have it, so absorbStars leaves them alone.
+  struct PendingStar {
+    int count = 0;           // changes not answered yet
+    bool confirmed = false;  // what the server holds, as far as is known
+  };
+  QHash<QString, PendingStar> pendingStars_;
+  int starSession_ = 0;  // reset() bumps it: answers to stars from before are dropped
   QHash<QString, QString> mainAlbums_;  // song id -> main album chosen this run ("" cleared)
   int mainAlbumRevision_ = 0;
   QList<std::function<void()>> deferred_;  // loads asked for before the session was ready

@@ -18,8 +18,7 @@ Item {
     readonly property int totalSeconds: tracks.reduce((s, t) => s + t.duration, 0)
     readonly property real hue: Theme.coverHue(album ? album.title : "")
     readonly property bool starred: {
-        Library.starRevision
-        return album ? Library.isStarred(album.id) : false
+        return Library.starRevision >= 0 && !!album && Library.isStarred(album.id)
     }
 
     property string requested: ""
