@@ -143,21 +143,18 @@ Item {
                         spacing: Theme.gap
                         Layout.topMargin: 10
 
+                        // Held down, both take the tracks in a random order.
                         PlayButton {
                             enabled: root.tracks.length > 0
-                            onClicked: Player.playAlbum(root.album, 0)
+                            holdToShuffle: true
+                            onActivated: shuffled => Player.playAll(root.tracks, root.album, shuffled)
                         }
                         OutlineButton {
+                            glyph: "add"
                             text: "Add to queue"
                             enabled: root.tracks.length > 0
-                            onClicked: Player.enqueueMany(root.tracks, root.album)
-                        }
-                        OutlineButton {
-                            glyph: "shuffle"
-                            text: "Add shuffled"
-                            Accessible.name: "Add shuffled to queue"
-                            enabled: root.tracks.length > 1
-                            onClicked: Player.enqueueShuffled(root.tracks, root.album)
+                            holdToShuffle: true
+                            onActivated: shuffled => Player.enqueueAll(root.tracks, root.album, shuffled)
                         }
                         IconButton {
                             implicitWidth: 36

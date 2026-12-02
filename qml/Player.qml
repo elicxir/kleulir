@@ -324,6 +324,15 @@ QtObject {
     // Appends.
     function enqueueMany(tracks, album) { insertMany(queue.count, tracks, album) }
 
+    // What a Play or an Add to queue button does: clicked, in order; held down, in a
+    // random order.
+    function playAll(tracks, album, inRandomOrder) {
+        playTracks(inRandomOrder ? shuffled(tracks) : tracks, album, 0)
+    }
+    function enqueueAll(tracks, album, inRandomOrder) {
+        enqueueMany(inRandomOrder ? shuffled(tracks) : tracks, album)
+    }
+
     // Appends the tracks in a random order (the queue's shuffle setting aside).
     function enqueueShuffled(tracks, album) {
         enqueueMany(shuffled(tracks), album)

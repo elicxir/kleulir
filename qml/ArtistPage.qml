@@ -178,7 +178,15 @@ Item {
                         text: "Play"
                         labelSize: Theme.fontSmall
                         implicitHeight: 26
-                        onClicked: Player.playTracks(root.picks, null, 0)
+                        holdToShuffle: true
+                        onActivated: shuffled => Player.playAll(root.picks, null, shuffled)
+                    }
+                    IconButton {
+                        text: "Add to queue"
+                        labelSize: Theme.fontSmall
+                        implicitHeight: 26
+                        holdToShuffle: true
+                        onActivated: shuffled => Player.enqueueAll(root.picks, null, shuffled)
                     }
                     IconButton {
                         glyph: "shuffle"
@@ -205,7 +213,15 @@ Item {
                         text: "Play all"
                         labelSize: Theme.fontSmall
                         implicitHeight: 26
-                        onClicked: Player.playTracks(root.songs, null, 0)
+                        holdToShuffle: true
+                        onActivated: shuffled => Player.playAll(root.uniqueSongs, null, shuffled)
+                    }
+                    IconButton {
+                        text: "Add to queue"
+                        labelSize: Theme.fontSmall
+                        implicitHeight: 26
+                        holdToShuffle: true
+                        onActivated: shuffled => Player.enqueueAll(root.uniqueSongs, null, shuffled)
                     }
                 }
             }

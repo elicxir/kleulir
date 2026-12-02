@@ -9,7 +9,7 @@ GridView {
     property var albums: []
 
     // The list has no tracks; fetch the album, then act on it.
-    // mode: "play" | "next" | "queue" | "shuffled"
+    // mode: "play" | "playShuffled" | "next" | "queue" | "shuffled"
     property var pending: null
     function act(album, mode) {
         pending = { id: album.id, mode: mode }
@@ -22,8 +22,8 @@ GridView {
                 return
             const mode = grid.pending.mode
             grid.pending = null
-            if (mode === "play")
-                Player.playAlbum(album, 0)
+            if (mode === "play" || mode === "playShuffled")
+                Player.playAll(album.tracks, album, mode === "playShuffled")
             else if (mode === "next")
                 Player.playNextMany(album.tracks, album)
             else if (mode === "shuffled")
@@ -200,6 +200,16 @@ GridView {
                 const onPlay = mouse.x > s - 52 && mouse.y > s - 52 && mouse.y < s
                 if (onPlay)
                     grid.act(cell.modelData, "play")
+                else
+                    Nav.openAlbum(cell.modelData)
+            }
+            // Held down on the play button: the album in a random order, as with every Play.
+            onPressAndHold: mouse => {
+                if (mouse.button !== Qt.LeftButton)
+                    return
+                const s = cell.side
+                if (mouse.x > s - 52 && mouse.y > s - 52 && mouse.y < s)
+                    grid.act(cell.modelData, "playShuffled")
                 else
                     Nav.openAlbum(cell.modelData)
             }
