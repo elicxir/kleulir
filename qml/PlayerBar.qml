@@ -89,6 +89,16 @@ Rectangle {
                         onClicked: Nav.openAlbumId(Player.current.albumId, Player.current.album)
                     }
                 }
+                // Another of the user's devices makes the sound; this one is its remote.
+                // Click: play here instead.
+                LinkText {
+                    Layout.fillWidth: true
+                    visible: Playback.activeDeviceName.length > 0
+                    text: "Playing on " + Playback.activeDeviceName + " · play here"
+                    linked: true
+                    font.pixelSize: Theme.fontSmall
+                    onClicked: Playback.playHere()
+                }
             }
             IconButton {
                 visible: Player.current !== null
@@ -109,14 +119,6 @@ Rectangle {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 12
 
-                IconButton {
-                    glyph: "shuffle"
-                    glyphSize: 16
-                    tip: Player.shuffle ? "Shuffle: on" : "Shuffle: off"
-                    active: Player.shuffle
-                    marked: Player.shuffle
-                    onClicked: Player.toggleShuffle()
-                }
                 IconButton {
                     glyph: "previous"
                     tip: "Previous"
@@ -234,7 +236,7 @@ Rectangle {
             IconButton {
                 glyph: Player.muted || Player.volume === 0 ? "mute" : "volume"
                 tip: Player.muted ? "Unmute" : "Mute"
-                onClicked: Player.muted = !Player.muted
+                onClicked: Player.setMuted(!Player.muted)
             }
             Slider {
                 id: volume
@@ -244,8 +246,9 @@ Rectangle {
                 to: 1
                 value: Player.volume
                 onMoved: {
-                    Player.volume = value
-                    Player.muted = false
+                    Player.setVolume(value)
+                    if (Player.muted)
+                        Player.setMuted(false)
                 }
                 background: Rectangle {
                     x: volume.leftPadding
