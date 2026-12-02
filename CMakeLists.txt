@@ -71,6 +71,8 @@ qt_add_qml_module(kleulir
     qml/SearchPage.qml
     qml/AlbumGrid.qml
     qml/AlbumRow.qml
+    qml/Carousel.qml
+    qml/OverviewPage.qml
     qml/HoldFill.qml
     qml/Segmented.qml
     qml/StarredPage.qml

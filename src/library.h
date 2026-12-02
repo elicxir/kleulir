@@ -81,6 +81,9 @@ class Library : public QObject {
 
   // Answers with starredLoaded: albums and songs.
   Q_INVOKABLE void loadStarred();
+  // `size` songs from anywhere in the library, picked by the server. Answers with
+  // randomSongsLoaded: songs (or error), and `purpose` as given, to tell the askers apart.
+  Q_INVOKABLE void loadRandomSongs(int size, const QString& purpose);
   // Answers with artistLoaded: id, name, albums, coverArt and, on an eos server, songs:
   // every song that credits the artist, once, its `work` naming what they did on it
   // ("Artist · Composer", "Arranger"...; the list's section).
@@ -152,6 +155,7 @@ class Library : public QObject {
   void artistsChanged();
   void playlistsChanged();
   void starredLoaded(const QVariantMap& result);
+  void randomSongsLoaded(const QString& purpose, const QVariantMap& result);
   void artistLoaded(const QString& id, const QVariantMap& artist);
   void playlistLoaded(const QString& id, const QVariantMap& playlist);
   // A playlist's contents or name changed on the server.
