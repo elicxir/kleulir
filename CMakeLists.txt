@@ -104,6 +104,24 @@ qt_add_qml_module(kleulir
     qml/SyncLive.qml
     qml/DevicePicker.qml
     qml/SyncBanner.qml
+    qml/PlayActions.qml
+    qml/PlayActionsBar.qml
+    qml/PageHeader.qml
+    qml/PageTitle.qml
+    qml/Field.qml
+    qml/Dropdown.qml
+    qml/ConfirmButton.qml
+    qml/Toggle.qml
+    qml/Hint.qml
+    qml/SettingLabel.qml
+    qml/SettingRow.qml
+    qml/SettingsSection.qml
+    qml/SettingsDisplay.qml
+    qml/SettingsPlayback.qml
+    qml/SettingsAccent.qml
+    qml/SettingsAccount.qml
+    qml/SettingsUsers.qml
+    qml/SettingsAbout.qml
 )
 
 target_include_directories(kleulir PRIVATE src)

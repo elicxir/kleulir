@@ -138,32 +138,12 @@ Item {
                             font.pixelSize: Theme.fontBody
                         }
                     }
-                    // On more rows where the window is narrow.
-                    Flow {
+                    PlayActionsBar {
                         Layout.fillWidth: true
-                        spacing: Theme.gap
                         Layout.topMargin: 10
+                        tracks: root.tracks
+                        album: root.album
 
-                        // Held down, all three take the tracks in a random order.
-                        PlayButton {
-                            enabled: root.tracks.length > 0
-                            holdToShuffle: true
-                            onActivated: shuffled => Player.playAll(root.tracks, root.album, shuffled)
-                        }
-                        OutlineButton {
-                            glyph: "playNext"
-                            text: "Play next"
-                            enabled: root.tracks.length > 0
-                            holdToShuffle: true
-                            onActivated: shuffled => Player.playNextAll(root.tracks, root.album, shuffled)
-                        }
-                        OutlineButton {
-                            glyph: "add"
-                            text: "Add to queue"
-                            enabled: root.tracks.length > 0
-                            holdToShuffle: true
-                            onActivated: shuffled => Player.enqueueAll(root.tracks, root.album, shuffled)
-                        }
                         IconButton {
                             implicitWidth: 36
                             implicitHeight: 36

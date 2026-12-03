@@ -7,6 +7,8 @@ Rectangle {
     id: root
     property var options: []
     property string current: ""
+    // Every choice this wide (a row of numbers); 0: each as wide as its label needs.
+    property real segmentWidth: 0
     signal picked(string key)
 
     implicitWidth: row.implicitWidth + 6
@@ -23,7 +25,7 @@ Rectangle {
                 id: segment
                 required property var modelData
                 readonly property bool selected: root.current === modelData.key
-                implicitWidth: label.implicitWidth + 28
+                implicitWidth: root.segmentWidth > 0 ? root.segmentWidth : label.implicitWidth + 28
                 implicitHeight: 26
                 hoverEnabled: true
                 onClicked: root.picked(modelData.key)

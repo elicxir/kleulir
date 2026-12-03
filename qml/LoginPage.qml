@@ -16,20 +16,11 @@ Rectangle {
             Session.login(server.text, user.text, password.text)
     }
 
-    component Field: TextField {
+    component Entry: Field {
         Layout.fillWidth: true
         implicitHeight: 36
-        color: Theme.text
-        placeholderTextColor: Theme.textFaint
-        font.pixelSize: Theme.fontBody
-        leftPadding: 10
-        selectByMouse: true
         enabled: !root.busy
         onAccepted: root.submit()
-        background: Rectangle {
-            color: Theme.raised
-            border.color: parent.activeFocus ? Theme.accent : Theme.line
-        }
     }
 
     ColumnLayout {
@@ -51,20 +42,20 @@ Rectangle {
             font.pixelSize: Theme.fontBody
         }
 
-        Field {
+        Entry {
             id: server
             visible: !root.offline
             placeholderText: "Server address  (http://host:4540)"
             text: Session.serverUrl
             inputMethodHints: Qt.ImhUrlCharactersOnly
         }
-        Field {
+        Entry {
             id: user
             visible: !root.offline
             placeholderText: "Username"
             text: Session.username
         }
-        Field {
+        Entry {
             id: password
             visible: !root.offline
             placeholderText: "Password"

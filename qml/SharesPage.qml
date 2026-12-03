@@ -141,19 +141,12 @@ Item {
                             }
                         }
                         // Two clicks, so a link in use is not lost to a slip.
-                        IconButton {
-                            id: deleteButton
-                            property bool armed: false
-                            text: armed ? "Click again to delete" : "Delete"
+                        ConfirmButton {
+                            label: "Delete"
+                            confirmText: "Click again to delete"
                             labelSize: Theme.fontSmall
                             implicitHeight: 28
-                            onClicked: {
-                                if (armed)
-                                    Server.deleteShare(row.modelData.id)
-                                else
-                                    armed = true
-                            }
-                            onHoveredChanged: if (!hovered) armed = false
+                            onConfirmed: Server.deleteShare(row.modelData.id)
                         }
                     }
                     CopyText {

@@ -67,7 +67,7 @@ Rectangle {
         }
 
         // Search as you type.
-        TextField {
+        Field {
             id: search
             Layout.fillWidth: true
             Layout.bottomMargin: 6
@@ -75,20 +75,12 @@ Rectangle {
             leftPadding: 34
             rightPadding: clear.visible ? 30 : 8
             placeholderText: "Search"
-            placeholderTextColor: Theme.textFaint
-            color: Theme.text
-            font.pixelSize: Theme.fontBody
-            selectByMouse: true
             text: Nav.query
             onTextEdited: Nav.search(text)
             onAccepted: Nav.search(text)
             Keys.onEscapePressed: {
                 Nav.search("")
                 focus = false
-            }
-            background: Rectangle {
-                color: Theme.raised
-                border.color: search.activeFocus ? Theme.accent : Theme.line
             }
 
             Icon {
