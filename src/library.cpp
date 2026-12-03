@@ -103,7 +103,11 @@ QVariantMap trackMap(const Song& s, const QString& work) {
 
 }  // namespace
 
-QVariantMap Library::trackOf(const Song& song) { return trackMap(song, {}); }
+QVariantMap Library::trackOf(const Song& song, bool partial) {
+  QVariantMap map = trackMap(song, {});
+  if (partial) map["partial"] = true;
+  return map;
+}
 
 QVariantMap Library::albumById(const QString& id) const {
   if (id.isEmpty()) return {};
@@ -513,7 +517,7 @@ void Library::loadStarred() {
           QVariantList albums, songs;
           const auto found = api.starred();
           for (const Album& a : found.albums) albums.append(albumMap(a));
-          for (const Song& s : found.songs) songs.append(trackMap(s, {}));
+          for (const Song& s : found.songs) songs.append(trackOf(s, true));  // getStarred2 is /rest
           return QVariantMap{{"albums", albums}, {"songs", songs}};
         },
         [this](const QVariantMap& result) { emit starredLoaded(result); });
@@ -536,7 +540,7 @@ void Library::loadRandomSongs(int size, const QString& purpose) {
                 // Shown as getRandomSongs gave it, with its own album.
               }
             }
-            songs.append(trackMap(s, {}));
+            songs.append(trackOf(s, true));
           }
           return QVariantMap{{"songs", songs}};
         },
@@ -715,7 +719,7 @@ void Library::loadPlaylist(const QString& id) {
           const auto p = api.playlist(id.toStdString());
           QVariantMap map = playlistMap(p);
           QVariantList tracks;
-          for (const Song& s : p.songs) tracks.append(trackMap(s, {}));
+          for (const Song& s : p.songs) tracks.append(trackOf(s, true));  // getPlaylist is /rest
           map["tracks"] = tracks;
           return map;
         },

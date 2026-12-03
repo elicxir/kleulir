@@ -47,7 +47,9 @@ class Library : public QObject {
 
  public:
   // A song as the pages show a track (title, artist, album, cover, gain, ...).
-  static QVariantMap trackOf(const eos::client::Song& song);
+  // `partial`: /rest told it. On eos that leaves out what only /ext knows (its virtual
+  // albums, the main album chosen for it); Playback asks for the rest once it is queued.
+  static QVariantMap trackOf(const eos::client::Song& song, bool partial = false);
 
   static Library* instance();
   static Library* create(QQmlEngine*, QJSEngine*);

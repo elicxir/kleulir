@@ -28,7 +28,8 @@ QtObject {
     }
     readonly property real duration: current ? current.duration : 0
 
-    // The album each track was queued from here (for App.queueCover "played"), by id.
+    // The album each track was last queued from here (for App.queueCover "played"), by
+    // id. Queued from somewhere that is no album (picks, a playlist, a search), it has none.
     property var playedFrom: ({})
 
     // ---- entries -----------------------------------------------------------
@@ -103,9 +104,12 @@ QtObject {
     // What the pages pass in is kept, so the queue can show it.
     function remember(tracks, album) {
         Playback.remember(tracks)
-        if (album)
-            for (const t of tracks)
+        for (const t of tracks) {
+            if (album)
                 root.playedFrom[t.id] = album
+            else
+                delete root.playedFrom[t.id]   // not the album it was played from before
+        }
     }
 
     function idsOf(tracks) { return tracks.map(t => t.id) }
