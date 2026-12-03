@@ -98,6 +98,9 @@ void savePlays(const std::vector<PlayRecord>& plays, const QString& server) {
   settings.setValue("plays/pending", list);
 }
 
+// A track known from /rest only (Library::trackOf).
+bool isPartial(const QVariantMap& track) { return track.value("partial").toBool(); }
+
 }  // namespace
 
 Playback::Playback(QObject* parent) : QObject(parent) {
@@ -265,7 +268,11 @@ void Playback::remember(const QVariantList& tracks) {
   for (const QVariant& t : tracks) {
     const QVariantMap map = t.toMap();
     const QString id = map.value("id").toString();
-    if (!id.isEmpty()) tracks_.insert(id, map);
+    if (id.isEmpty()) continue;
+    // What /rest told does not replace what /ext told: it knows less.
+    const auto known = tracks_.constFind(id);
+    if (known != tracks_.constEnd() && isPartial(map) && !isPartial(*known)) continue;
+    tracks_.insert(id, map);
   }
 }
 
@@ -274,26 +281,33 @@ QVariantMap Playback::track(const QString& id) const {
   return tracks_.value(id);
 }
 
-// Tracks another device put in the queue: asked for once each.
+// Tracks another device put in the queue, or that were in it when kleulir started:
+// asked for once each. On eos through /ext, which tells the albums a track is shown with
+// (its virtual albums, the main album chosen for it); so are the queued tracks a page
+// had from /rest only (a playlist, the starred songs).
 void Playback::fetchMissing() {
+  const bool eos = Session::instance()->eosFeatures();
   QStringList missing;
   {
     QMutexLocker lock(&tracksMutex_);
     for (const auto& e : state_.shared.queue) {
       const QString id = qs(e.track_id);
-      if (tracks_.contains(id) || fetching_.contains(id) || missing.contains(id)) continue;
+      const auto known = tracks_.constFind(id);
+      const bool complete = known != tracks_.constEnd() && !(eos && isPartial(*known));
+      if (complete || fetching_.contains(id) || missing.contains(id)) continue;
       missing << id;
       fetching_.insert(id);
     }
   }
   if (missing.isEmpty() || !api_) return;
-  Session::async([this, api = api_, missing] {
+  Session::async([this, api = api_, missing, eos] {
     QHash<QString, QVariantMap> found;
     for (const QString& id : missing) {
       try {
-        found.insert(id, Library::trackOf(api->song(id.toStdString())));
+        found.insert(id, eos ? Library::trackOf(api->ext_song(id.toStdString()))
+                             : Library::trackOf(api->song(id.toStdString()), true));
       } catch (const std::exception&) {
-        // Gone, or the server is away: shown without details; asked again next time.
+        // Gone, or the server is away: shown as far as it is known; asked again next time.
       }
     }
     Session::onMain([this, api, missing, found] {
