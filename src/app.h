@@ -40,6 +40,14 @@ class App : public QObject {
   // Start with Windows, hidden in the tray (an entry under the user's Run key that
   // launches kleulir with --hidden). Launched any other way, the window opens.
   Q_PROPERTY(bool startWithWindows READ startWithWindows WRITE setStartWithWindows NOTIFY changed)
+  // For Settings → About: kleulir's version (CMake's project version) and the Qt it runs on.
+  Q_PROPERTY(QString version READ version CONSTANT)
+  Q_PROPERTY(QString qtVersion READ qtVersion CONSTANT)
+  // What a package puts next to kleulir.exe, as file: URLs: the GPL text (LICENSE) and
+  // the folder of third-party licences (licenses). "" when it is not there, as in a
+  // build tree.
+  Q_PROPERTY(QString licenceUrl READ licenceUrl CONSTANT)
+  Q_PROPERTY(QString thirdPartyUrl READ thirdPartyUrl CONSTANT)
 
  public:
   explicit App(QObject* parent = nullptr);
@@ -75,6 +83,10 @@ class App : public QObject {
   void setCloseToTray(bool on);
   bool startWithWindows() const;
   void setStartWithWindows(bool on);
+  QString version() const;
+  QString qtVersion() const;
+  QString licenceUrl() const;
+  QString thirdPartyUrl() const;
 
   Q_INVOKABLE void restart();
   // Puts `text` on the clipboard.
