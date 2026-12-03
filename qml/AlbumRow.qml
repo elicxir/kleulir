@@ -13,9 +13,13 @@ ListView {
     property var albums: []
     // Under the title: the year instead of the artist, where the artist is the page's own.
     property bool showYear: false
-    // The side of a cover; a card is that wide, and its titles go under it.
+    // A star on the covers of starred albums (not where every album is one).
+    property bool markStarred: true
+    // The side of a cover at the usual size, and at the chosen one (Settings → Display);
+    // a card is that wide, and its titles go under it.
     property int cardSize: 140
-    readonly property int pitch: cardSize + spacing   // a card and the space after it
+    readonly property int side: Math.round(cardSize * App.albumSize)
+    readonly property int pitch: side + spacing   // a card and the space after it
 
     readonly property bool canLeft: contentX > originX + 1
     readonly property bool canRight: contentX < originX + contentWidth - width - 1
@@ -66,7 +70,7 @@ ListView {
         easing.type: Easing.OutCubic
     }
 
-    implicitHeight: cardSize + 56
+    implicitHeight: side + 56
     orientation: ListView.Horizontal
     spacing: 16
     clip: true
@@ -76,7 +80,7 @@ ListView {
     delegate: Item {
         id: card
         required property var modelData
-        width: row.cardSize
+        width: row.side
         height: row.height
 
         Column {
@@ -84,11 +88,15 @@ ListView {
             spacing: 4
             z: 1    // the artist's name takes its own click, over the card's
             Cover {
-                width: row.cardSize
-                height: row.cardSize
+                width: row.side
+                height: row.side
                 title: card.modelData.title
                 art: card.modelData.coverArt
                 shadow: cardArea.containsMouse || artistLink.hovered
+
+                StarMark {
+                    albumId: row.markStarred ? card.modelData.id : ""
+                }
             }
             Text {
                 width: parent.width

@@ -11,6 +11,7 @@
 
 #include "cache.h"
 #include "session.h"
+#include "util.h"
 
 namespace {
 
@@ -24,14 +25,8 @@ QString cachePath(const QString& serverUrl, const QString& id, int px) {
   return QStringLiteral("%1/covers/%2_%3").arg(folder, safe).arg(px);
 }
 
-// Never deleted, like Session's workers: a request still waiting for the server
-// must not hold the exit up.
 QThreadPool* pool() {
-  static QThreadPool* const p = [] {
-    auto* created = new QThreadPool;
-    created->setMaxThreadCount(6);
-    return created;
-  }();
+  static QThreadPool* const p = newWorkers(6);
   return p;
 }
 

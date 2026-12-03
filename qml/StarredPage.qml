@@ -79,73 +79,44 @@ Item {
         // The heading stays put; the songs scroll beneath it.
         headerPositioning: ListView.OverlayHeader
 
-        header: Rectangle {
-            z: 3  // above the rows and the section headings
-            color: Theme.panel
-            width: list.width - list.sideMargin
-            height: headerLayout.implicitHeight + 28
-
-            ColumnLayout {
-                id: headerLayout
-                y: 20
-                width: parent.width
-                spacing: 14
-
-                RowLayout {
-                    spacing: 10
-                    Text {
-                        text: "Starred"
-                        color: Theme.text
-                        font.pixelSize: Theme.fontTitle
-                        font.weight: Font.Bold
-                    }
-                    Text {
-                        visible: !root.empty
-                        text: root.songs.length + " tracks · " + root.albums.length + " albums"
-                        color: Theme.textFaint
-                        font.pixelSize: Theme.fontBody
-                        Layout.alignment: Qt.AlignBaseline
-                    }
+        header: PageHeader {
+            RowLayout {
+                spacing: 10
+                Text {
+                    text: "Starred"
+                    color: Theme.text
+                    font.pixelSize: Theme.fontTitle
+                    font.weight: Font.Bold
                 }
+                Text {
+                    visible: !root.empty
+                    text: root.songs.length + " tracks · " + root.albums.length + " albums"
+                    color: Theme.textFaint
+                    font.pixelSize: Theme.fontBody
+                    Layout.alignment: Qt.AlignBaseline
+                }
+            }
 
+            Heading {
+                visible: root.albums.length > 0
+                text: "Albums"
+            }
+            AlbumRow {
+                visible: root.albums.length > 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: implicitHeight
+                albums: root.albums
+                markStarred: false
+            }
+
+            RowLayout {
+                visible: root.songs.length > 0
+                spacing: 12
                 Heading {
-                    visible: root.albums.length > 0
-                    text: "Albums"
+                    text: "Tracks"
                 }
-                AlbumRow {
-                    visible: root.albums.length > 0
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 196
-                    albums: root.albums
-                }
-
-                RowLayout {
-                    visible: root.songs.length > 0
-                    spacing: 12
-                    Heading {
-                        text: "Tracks"
-                    }
-                    IconButton {
-                        text: "Play all"
-                        labelSize: Theme.fontSmall
-                        implicitHeight: 26
-                        holdToShuffle: true
-                        onActivated: shuffled => Player.playAll(root.songs, null, shuffled)
-                    }
-                    IconButton {
-                        text: "Play next"
-                        labelSize: Theme.fontSmall
-                        implicitHeight: 26
-                        holdToShuffle: true
-                        onActivated: shuffled => Player.playNextAll(root.songs, null, shuffled)
-                    }
-                    IconButton {
-                        text: "Add to queue"
-                        labelSize: Theme.fontSmall
-                        implicitHeight: 26
-                        holdToShuffle: true
-                        onActivated: shuffled => Player.enqueueAll(root.songs, null, shuffled)
-                    }
+                PlayActions {
+                    tracks: root.songs
                 }
             }
         }

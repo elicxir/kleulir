@@ -85,6 +85,10 @@ class Session : public QObject {
   static void async(std::function<void()> work);
   static void onMain(std::function<void()> done);
 
+  // What this device is called at the server: on its API key, and among the user's
+  // devices that share the queue.
+  static QString deviceName();
+
  signals:
   void changed();
 

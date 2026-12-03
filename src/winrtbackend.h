@@ -23,7 +23,6 @@ class WinRtBackend : public AudioBackend {
   QString name() const override { return QStringLiteral("Windows"); }
   bool ok() const override { return ok_; }
   QString problem() const override { return problem_; }
-  bool ownsMediaKeys() const override { return true; }
   double position() const override { return position_; }
 
   void play(const QString& url, double startSeconds, bool paused, const QVariantMap& meta) override;

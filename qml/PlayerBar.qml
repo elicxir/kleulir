@@ -112,48 +112,76 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 2
 
-            RowLayout {
+            // Play sits in the middle of the bar whichever of the optional buttons
+            // (Settings → Player bar) are shown: repeat hangs off the right of the row.
+            Item {
                 Layout.alignment: Qt.AlignHCenter
-                spacing: 12
+                implicitWidth: transport.implicitWidth
+                implicitHeight: transport.implicitHeight
 
-                IconButton {
-                    glyph: "previous"
-                    tip: "Previous"
-                    enabled: Player.current !== null
-                    onClicked: Player.previous()
-                }
-                AbstractButton {
-                    id: playButton
-                    implicitWidth: 38
-                    implicitHeight: 38
-                    hoverEnabled: true
-                    enabled: Player.current !== null
-                    Accessible.name: Player.playing ? "Pause" : "Play"
-                    onClicked: Player.toggle()
-                    background: Rectangle {
-                        radius: width / 2   // the one round control in the UI
-                        color: !playButton.enabled ? Theme.raised
-                               : playButton.down ? Theme.textDim
-                               : playButton.hovered ? "#ffffff" : Theme.text
+                RowLayout {
+                    id: transport
+                    spacing: 12
+
+                    IconButton {
+                        glyph: "previous"
+                        tip: "Previous"
+                        enabled: Player.current !== null
+                        onClicked: Player.previous()
                     }
-                    contentItem: Item {
-                        Icon {
-                            anchors.centerIn: parent
-                            // The play triangle looks off-centre unless nudged right.
-                            anchors.horizontalCenterOffset: Player.playing ? 0 : 1
-                            name: Player.playing ? "pause" : "play"
-                            size: 20
-                            color: playButton.enabled ? Theme.bg : Theme.textFaint
+                    IconButton {
+                        visible: App.skipButtons
+                        glyph: "back10"
+                        glyphSize: 20
+                        tip: "Back 10 seconds"
+                        enabled: Player.current !== null
+                        onClicked: Player.skip(-10)
+                    }
+                    AbstractButton {
+                        id: playButton
+                        implicitWidth: 38
+                        implicitHeight: 38
+                        hoverEnabled: true
+                        enabled: Player.current !== null
+                        Accessible.name: Player.playing ? "Pause" : "Play"
+                        onClicked: Player.toggle()
+                        background: Rectangle {
+                            radius: width / 2   // the one round control in the UI
+                            color: !playButton.enabled ? Theme.raised
+                                   : playButton.down ? Theme.textDim
+                                   : playButton.hovered ? "#ffffff" : Theme.text
+                        }
+                        contentItem: Item {
+                            Icon {
+                                anchors.centerIn: parent
+                                // The play triangle looks off-centre unless nudged right.
+                                anchors.horizontalCenterOffset: Player.playing ? 0 : 1
+                                name: Player.playing ? "pause" : "play"
+                                size: 20
+                                color: playButton.enabled ? Theme.bg : Theme.textFaint
+                            }
                         }
                     }
+                    IconButton {
+                        visible: App.skipButtons
+                        glyph: "forward10"
+                        glyphSize: 20
+                        tip: "Forward 10 seconds"
+                        enabled: Player.current !== null
+                        onClicked: Player.skip(10)
+                    }
+                    IconButton {
+                        glyph: "next"
+                        tip: "Next"
+                        enabled: Player.current !== null
+                        onClicked: Player.next()
+                    }
                 }
                 IconButton {
-                    glyph: "next"
-                    tip: "Next"
-                    enabled: Player.current !== null
-                    onClicked: Player.next()
-                }
-                IconButton {
+                    anchors.left: transport.right
+                    anchors.leftMargin: transport.spacing
+                    anchors.verticalCenter: transport.verticalCenter
+                    visible: App.repeatButton
                     glyph: Player.repeat === "one" ? "repeatOne" : "repeat"
                     glyphSize: 16
                     // Repeat is the playing device's own setting; the server keeps none.

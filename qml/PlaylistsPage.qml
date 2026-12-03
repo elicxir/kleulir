@@ -41,21 +41,10 @@ Item {
             }
             Item { Layout.fillWidth: true }
 
-            TextField {
+            Field {
                 id: nameField
-                implicitWidth: 220
-                implicitHeight: 32
-                leftPadding: 10
                 placeholderText: "New playlist name"
-                placeholderTextColor: Theme.textFaint
-                color: Theme.text
-                font.pixelSize: Theme.fontBody
-                selectByMouse: true
                 onAccepted: root.create()
-                background: Rectangle {
-                    color: Theme.raised
-                    border.color: nameField.activeFocus ? Theme.accent : Theme.line
-                }
             }
             IconButton {
                 text: "Create"

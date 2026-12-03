@@ -9,6 +9,7 @@
 #include <QUrl>
 
 #include "credentials.h"
+#include "util.h"
 
 using eos::client::Api;
 using eos::client::Error;
@@ -48,10 +49,11 @@ Options optionsFor(const QString& url, const QString& secret = {}, const QString
   return o;
 }
 
-QString message(const Error& e) {
-  if (e.offline()) return QStringLiteral("Cannot reach the server.");
-  if (e.unauthorized()) return QStringLiteral("Wrong username or password.");
-  return QString::fromStdString(e.what());
+// Why a login failed, for the user.
+QString loginProblem(const std::exception& e) {
+  const auto* error = dynamic_cast<const Error*>(&e);
+  if (error && error->unauthorized()) return QStringLiteral("Wrong username or password.");
+  return describe(e);
 }
 
 }  // namespace
@@ -69,16 +71,13 @@ Session* Session::create(QQmlEngine*, QJSEngine*) {
 }
 
 void Session::async(std::function<void()> work) {
-  // Never deleted: Qt waits for the global pool when the application object goes
-  // away, and a request to a server that does not answer would hold the exit up
-  // for its whole timeout.
-  static QThreadPool* const pool = [] {
-    auto* p = new QThreadPool;
-    p->setMaxThreadCount(8);
-    return p;
-  }();
+  // kleulir's own workers rather than Qt's global pool, which the application object
+  // waits for when it goes away.
+  static QThreadPool* const pool = newWorkers(8);
   pool->start(std::move(work));
 }
+
+QString Session::deviceName() { return QStringLiteral("kleulir (%1)").arg(QSysInfo::machineHostName()); }
 
 void Session::onMain(std::function<void()> done) {
   // Null once the app is quitting: the answer has nowhere to go.
@@ -162,7 +161,7 @@ void Session::login(const QString& serverUrl, const QString& username, const QSt
   const int attempt = ++attempt_;
   set(Connecting);
 
-  const QString device = QStringLiteral("kleulir (%1)").arg(QSysInfo::machineHostName());
+  const QString device = deviceName();
   async([this, url, username, password, device, attempt] {
     try {
       QString key, keyId;
@@ -189,13 +188,8 @@ void Session::login(const QString& serverUrl, const QString& username, const QSt
           qWarning("kleulir: could not store the API key in the Credential Manager");
         connectWithKey(url, username, key);
       });
-    } catch (const Error& e) {
-      const QString text = message(e);
-      onMain([this, text, attempt] {
-        if (attempt == attempt_) set(LoggedOut, text);
-      });
     } catch (const std::exception& e) {
-      const QString text = QString::fromUtf8(e.what());
+      const QString text = loginProblem(e);
       onMain([this, text, attempt] {
         if (attempt == attempt_) set(LoggedOut, text);
       });
@@ -236,7 +230,7 @@ void Session::connectWithKey(const QString& serverUrl, const QString& username, 
       });
     } catch (const Error& e) {
       const bool rejected = e.unauthorized();
-      const QString text = rejected ? QStringLiteral("The saved key is no longer valid. Log in again.") : message(e);
+      const QString text = rejected ? QStringLiteral("The saved key is no longer valid. Log in again.") : describe(e);
       onMain([this, serverUrl, rejected, text, attempt] {
         if (attempt != attempt_) return;
         setApi(nullptr);

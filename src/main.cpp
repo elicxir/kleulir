@@ -11,6 +11,7 @@
 #include "session.h"
 
 int main(int argc, char* argv[]) {
+  App::waitForPrevious(argc, argv);
   // The display scale has to be in place before Qt creates anything.
   App::applyScale();
 
@@ -26,7 +27,7 @@ int main(int argc, char* argv[]) {
 
   // One kleulir per user: a second launch shows the first one's window and exits.
   // (Screenshot runs are separate, so a check can run beside the real app.)
-  if (qEnvironmentVariableIsEmpty("KLEULIR_SCREENSHOT") && profile.isEmpty() && App::handOverToRunningInstance())
+  if (!App::screenshotRun() && profile.isEmpty() && App::handOverToRunningInstance())
     return 0;
   // With the tray option on, the app outlives its window.
   QGuiApplication::setQuitOnLastWindowClosed(false);

@@ -27,11 +27,18 @@ class App : public QObject {
   // Song lists: the most room the artist column takes, in pixels (the artist-and-album
   // column of search results takes 1.75 times that). The title gets the rest.
   Q_PROPERTY(int artistColumnWidth READ artistColumnWidth WRITE setArtistColumnWidth NOTIFY changed)
+  // Album covers in grids and rows, against their usual size: 1.0 = 100%. Applies at
+  // once (unlike uiScale, it is only a number the pages read).
+  Q_PROPERTY(double albumSize READ albumSize WRITE setAlbumSize NOTIFY changed)
   // The cover a track shows (queue, player bar, Windows media overlay, an artist's
   // picks): "played", the album it was played from (a virtual album's own cover), else
   // its main album; "main", its main album (the first virtual album it is on, else its
   // file's); "own", the album its file belongs to.
   Q_PROPERTY(QString queueCover READ queueCover WRITE setQueueCover NOTIFY changed)
+  // The player bar's optional buttons: the pair that moves 10 seconds back and forward
+  // in the track, and repeat.
+  Q_PROPERTY(bool skipButtons READ skipButtons WRITE setSkipButtons NOTIFY changed)
+  Q_PROPERTY(bool repeatButton READ repeatButton WRITE setRepeatButton NOTIFY changed)
   // Where F12 saves its pictures, as a native path; "" is Pictures\kleulir. Takes a
   // path or a file: URL (what a folder dialog gives).
   Q_PROPERTY(QString screenshotFolder READ screenshotFolder WRITE setScreenshotFolder NOTIFY changed)
@@ -52,6 +59,9 @@ class App : public QObject {
  public:
   explicit App(QObject* parent = nullptr);
 
+  // Call first of all: kleulir restarting itself (restart()) starts the next one while
+  // it is still running, and the next one waits here until it has gone.
+  static void waitForPrevious(int argc, char* argv[]);
   // Call before QGuiApplication is created.
   static void applyScale();
   // Call right after QGuiApplication is created.
@@ -75,8 +85,14 @@ class App : public QObject {
   int systemWheelLines() const;
   int artistColumnWidth() const;
   void setArtistColumnWidth(int pixels);
+  double albumSize() const;
+  void setAlbumSize(double size);
   QString queueCover() const;
   void setQueueCover(const QString& source);
+  bool skipButtons() const;
+  void setSkipButtons(bool shown);
+  bool repeatButton() const;
+  void setRepeatButton(bool shown);
   QString screenshotFolder() const;
   void setScreenshotFolder(const QString& folder);
   bool closeToTray() const;
@@ -98,12 +114,13 @@ class App : public QObject {
   Q_INVOKABLE QString saveScreenshot(QQuickWindow* window) const;
 
   // Small state files under %LOCALAPPDATA% (the play queue). `name` is a plain
-  // word; the text is whatever the caller wants back.
-  Q_INVOKABLE QString readState(const QString& name) const { return loadState(name); }
-  Q_INVOKABLE void writeState(const QString& name, const QString& text) const { saveState(name, text); }
-  // The same, for C++ (any thread).
+  // word; the text is whatever the caller wants back. From any thread.
   static QString loadState(const QString& name);
   static void saveState(const QString& name, const QString& text);
+
+  // This run only takes a picture of the window and exits (KLEULIR_SCREENSHOT, see
+  // main.cpp): a test, which must leave the everyday state as it was.
+  static bool screenshotRun();
 
  signals:
   void changed();

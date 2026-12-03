@@ -262,29 +262,9 @@ Item {
                 Heading {
                     text: "Tracks to try"
                 }
-                IconButton {
-                    text: "Play"
-                    labelSize: Theme.fontSmall
-                    implicitHeight: 26
-                    enabled: root.picks.length > 0
-                    holdToShuffle: true
-                    onActivated: shuffled => Player.playAll(root.picks, null, shuffled)
-                }
-                IconButton {
-                    text: "Play next"
-                    labelSize: Theme.fontSmall
-                    implicitHeight: 26
-                    enabled: root.picks.length > 0
-                    holdToShuffle: true
-                    onActivated: shuffled => Player.playNextAll(root.picks, null, shuffled)
-                }
-                IconButton {
-                    text: "Add to queue"
-                    labelSize: Theme.fontSmall
-                    implicitHeight: 26
-                    enabled: root.picks.length > 0
-                    holdToShuffle: true
-                    onActivated: shuffled => Player.enqueueAll(root.picks, null, shuffled)
+                PlayActions {
+                    playLabel: "Play"
+                    tracks: root.picks
                 }
                 IconButton {
                     glyph: "shuffle"

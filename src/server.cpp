@@ -6,19 +6,11 @@
 #include <QVariantMap>
 
 #include "session.h"
+#include "util.h"
 
 using namespace eos::client;
 
 namespace {
-
-QString qs(const std::string& s) { return QString::fromStdString(s); }
-
-QString describe(const std::exception& e) {
-  if (const auto* error = dynamic_cast<const Error*>(&e)) {
-    if (error->offline()) return QStringLiteral("Cannot reach the server.");
-  }
-  return QString::fromUtf8(e.what());
-}
 
 QVariantMap shareMap(const Share& s) {
   return {
@@ -217,9 +209,7 @@ void Server::refreshShares() {
 void Server::createShare(const QStringList& ids, const QString& description) {
   if (ids.isEmpty()) return;
   run([this, ids, description](Api& api) {
-    std::vector<std::string> list;
-    for (const QString& id : ids) list.push_back(id.toStdString());
-    const Share share = api.create_share(list, description.toStdString());
+    const Share share = api.create_share(toStd(ids), description.toStdString());
     const QString url = qs(share.url);
     return [this, url] {
       refreshShares();

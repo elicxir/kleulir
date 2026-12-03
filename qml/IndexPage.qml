@@ -60,22 +60,10 @@ Item {
                 Layout.alignment: Qt.AlignBaseline
             }
             Item { Layout.fillWidth: true }
-            TextField {
-                id: filterField
+            Field {
                 visible: root.items.length > 0
-                implicitWidth: 220
-                implicitHeight: 32
-                leftPadding: 10
                 placeholderText: "Filter"
-                placeholderTextColor: Theme.textFaint
-                color: Theme.text
-                font.pixelSize: Theme.fontBody
-                selectByMouse: true
                 onTextEdited: root.filter = text
-                background: Rectangle {
-                    color: Theme.raised
-                    border.color: filterField.activeFocus ? Theme.accent : Theme.line
-                }
             }
         }
 

@@ -54,21 +54,9 @@ Item {
                 current: root.scope
                 onPicked: key => root.scope = key
             }
-            TextField {
-                id: filterField
-                implicitWidth: 220
-                implicitHeight: 32
-                leftPadding: 10
+            Field {
                 placeholderText: "Filter artists"
-                placeholderTextColor: Theme.textFaint
-                color: Theme.text
-                font.pixelSize: Theme.fontBody
-                selectByMouse: true
                 onTextEdited: root.filter = text
-                background: Rectangle {
-                    color: Theme.raised
-                    border.color: filterField.activeFocus ? Theme.accent : Theme.line
-                }
             }
         }
 

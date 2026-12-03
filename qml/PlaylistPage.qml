@@ -51,113 +51,77 @@ Item {
         // The heading stays put; the songs scroll beneath it.
         headerPositioning: ListView.OverlayHeader
 
-        header: Rectangle {
-            z: 3  // above the rows and the section headings
-            color: Theme.panel
-            width: list.width - list.sideMargin
-            height: headerLayout.implicitHeight + 36
+        header: PageHeader {
+            topPadding: 24
+            bottomPadding: 12
+            spacing: 6
 
-            ColumnLayout {
-                id: headerLayout
-                y: 24
-                width: parent.width
-                spacing: 6
+            Kicker {
+                text: "PLAYLIST"
+            }
+            CopyText {
+                visible: !root.renaming
+                Layout.fillWidth: true
+                text: root.playlist ? root.playlist.name : ""
+                font.pixelSize: Theme.fontHeadline
+                font.weight: Font.Bold
+            }
+            TextField {
+                id: nameField
+                visible: root.renaming
+                Layout.preferredWidth: 420
+                implicitHeight: 40
+                leftPadding: 10
+                color: Theme.text
+                font.pixelSize: 20
+                selectByMouse: true
+                onAccepted: {
+                    Library.renamePlaylist(root.playlist.id, text)
+                    root.renaming = false
+                }
+                Keys.onEscapePressed: root.renaming = false
+                background: Rectangle {
+                    color: Theme.raised
+                    border.color: Theme.accent
+                }
+            }
+            Text {
+                text: root.loadError.length > 0 ? root.loadError
+                      : root.playlist && root.playlist.tracks
+                      ? root.tracks.length + " tracks · " + Theme.time(root.totalSeconds)
+                      : "Loading…"
+                color: root.loadError.length > 0 ? Theme.estimated : Theme.textDim
+                font.pixelSize: Theme.fontBody
+            }
 
-                Kicker {
-                    text: "PLAYLIST"
-                }
-                CopyText {
-                    visible: !root.renaming
-                    Layout.fillWidth: true
-                    text: root.playlist ? root.playlist.name : ""
-                    font.pixelSize: Theme.fontHeadline
-                    font.weight: Font.Bold
-                }
-                TextField {
-                    id: nameField
-                    visible: root.renaming
-                    Layout.preferredWidth: 420
-                    implicitHeight: 40
-                    leftPadding: 10
-                    color: Theme.text
-                    font.pixelSize: 20
-                    selectByMouse: true
-                    onAccepted: {
-                        Library.renamePlaylist(root.playlist.id, text)
-                        root.renaming = false
-                    }
-                    Keys.onEscapePressed: root.renaming = false
-                    background: Rectangle {
-                        color: Theme.raised
-                        border.color: Theme.accent
-                    }
-                }
-                Text {
-                    text: root.loadError.length > 0 ? root.loadError
-                          : root.playlist && root.playlist.tracks
-                          ? root.tracks.length + " tracks · " + Theme.time(root.totalSeconds)
-                          : "Loading…"
-                    color: root.loadError.length > 0 ? Theme.estimated : Theme.textDim
-                    font.pixelSize: Theme.fontBody
-                }
+            PlayActionsBar {
+                Layout.fillWidth: true
+                Layout.topMargin: 10
+                tracks: root.tracks
 
-                // On more rows where the window is narrow.
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: Theme.gap
-                    Layout.topMargin: 10
-
-                    // Held down, all three take the tracks in a random order.
-                    PlayButton {
-                        enabled: root.tracks.length > 0
-                        holdToShuffle: true
-                        onActivated: shuffled => Player.playAll(root.tracks, null, shuffled)
-                    }
-                    OutlineButton {
-                        glyph: "playNext"
-                        text: "Play next"
-                        enabled: root.tracks.length > 0
-                        holdToShuffle: true
-                        onActivated: shuffled => Player.playNextAll(root.tracks, null, shuffled)
-                    }
-                    OutlineButton {
-                        glyph: "add"
-                        text: "Add to queue"
-                        enabled: root.tracks.length > 0
-                        holdToShuffle: true
-                        onActivated: shuffled => Player.enqueueAll(root.tracks, null, shuffled)
-                    }
-                    IconButton {
-                        text: root.renaming ? "Cancel" : "Rename"
-                        onClicked: {
-                            root.renaming = !root.renaming
-                            if (root.renaming) {
-                                nameField.text = root.playlist.name
-                                nameField.forceActiveFocus()
-                                nameField.selectAll()
-                            }
+                IconButton {
+                    text: root.renaming ? "Cancel" : "Rename"
+                    onClicked: {
+                        root.renaming = !root.renaming
+                        if (root.renaming) {
+                            nameField.text = root.playlist.name
+                            nameField.forceActiveFocus()
+                            nameField.selectAll()
                         }
                     }
-                    IconButton {
-                        visible: Session.share
-                        text: "Share"
-                        tip: "Create a link anyone can play this playlist with"
-                        enabled: root.tracks.length > 0
-                        onClicked: Server.createShare([root.playlist.id], root.playlist.name)
-                    }
-                    // Two clicks, so a playlist is not lost to a slip.
-                    IconButton {
-                        id: deleteButton
-                        property bool armed: false
-                        text: armed ? "Click again to delete" : "Delete"
-                        onClicked: {
-                            if (armed)
-                                Library.deletePlaylist(root.playlist.id)
-                            else
-                                armed = true
-                        }
-                        onHoveredChanged: if (!hovered) armed = false
-                    }
+                }
+                IconButton {
+                    visible: Session.share
+                    text: "Share"
+                    tip: "Create a link anyone can play this playlist with"
+                    enabled: root.tracks.length > 0
+                    onClicked: Server.createShare([root.playlist.id], root.playlist.name)
+                }
+                // Two clicks, so a playlist is not lost to a slip.
+                ConfirmButton {
+                    label: "Delete"
+                    confirmText: "Click again to delete"
+                    onConfirmed: Library.deletePlaylist(root.playlist.id)
                 }
             }
         }

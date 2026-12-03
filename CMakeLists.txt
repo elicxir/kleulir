@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(kleulir VERSION 1.0.0 LANGUAGES CXX)
+project(kleulir VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -40,6 +40,7 @@ qt_add_qml_module(kleulir
     src/coverprovider.h src/coverprovider.cpp
     src/credentials.h src/credentials.cpp
     src/cache.h src/cache.cpp
+    src/util.h src/util.cpp
     src/app.h src/app.cpp
     src/audio.h src/audio.cpp
     src/audiobackend.h
@@ -104,6 +105,25 @@ qt_add_qml_module(kleulir
     qml/SyncLive.qml
     qml/DevicePicker.qml
     qml/SyncBanner.qml
+    qml/StarMark.qml
+    qml/PlayActions.qml
+    qml/PlayActionsBar.qml
+    qml/PageHeader.qml
+    qml/PageTitle.qml
+    qml/Field.qml
+    qml/Dropdown.qml
+    qml/ConfirmButton.qml
+    qml/Toggle.qml
+    qml/Hint.qml
+    qml/SettingLabel.qml
+    qml/SettingRow.qml
+    qml/SettingsSection.qml
+    qml/SettingsDisplay.qml
+    qml/SettingsPlayback.qml
+    qml/SettingsAccent.qml
+    qml/SettingsAccount.qml
+    qml/SettingsUsers.qml
+    qml/SettingsAbout.qml
 )
 
 target_include_directories(kleulir PRIVATE src)

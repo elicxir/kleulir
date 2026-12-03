@@ -89,7 +89,6 @@ bool MediaKeys::ready() {
 }
 
 void MediaKeys::setTrack(const QVariantMap& meta) {
-  pendingTrack_ = meta;
   if (!ready()) return;
   try {
     auto updater = impl_->controls.DisplayUpdater();
@@ -109,7 +108,6 @@ void MediaKeys::setTrack(const QVariantMap& meta) {
 }
 
 void MediaKeys::setState(State state) {
-  state_ = state;
   if (!ready()) return;
   try {
     impl_->controls.PlaybackStatus(state == Playing  ? MediaPlaybackStatus::Playing

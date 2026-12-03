@@ -128,6 +128,14 @@ QtObject {
     function next() { Playback.next() }
     function previous() { Playback.previous() }
     function seek(seconds) { Playback.seek(Math.max(0, Math.min(seconds, duration > 0 ? duration : seconds))) }
+    // Moves by `seconds` within the track (negative: back). Past its end is the next track.
+    function skip(seconds) {
+        const to = position + seconds
+        if (seconds > 0 && duration > 0 && to >= duration)
+            next()
+        else
+            seek(to)
+    }
     function setVolume(v) { Playback.setVolume(Math.round(v * 100)) }
     function setMuted(m) { Playback.setMuted(m) }
     function cycleRepeat() {

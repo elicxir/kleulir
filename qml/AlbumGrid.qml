@@ -87,7 +87,8 @@ GridView {
     // Build a few rows beyond the view, so covers are ready before they scroll in.
     cacheBuffer: 900
 
-    readonly property int columns: Math.max(2, Math.floor(width / 200))
+    // As many columns as fit with covers of about the chosen size (Settings → Display).
+    readonly property int columns: Math.max(2, Math.floor(width / (200 * App.albumSize)))
     cellWidth: Math.floor((width - 8) / columns)
     cellHeight: cellWidth + 52
 
@@ -134,6 +135,9 @@ GridView {
                         font.pixelSize: 10
                         font.weight: Font.DemiBold
                     }
+                }
+                StarMark {
+                    albumId: cell.modelData.id
                 }
 
                 // Play button over the cover, shown on hover.

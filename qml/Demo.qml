@@ -18,6 +18,7 @@ import Kleulir
 //   --demo-play                  with --demo-album: also plays it
 //   --demo-gapless               jumps close to the end of the first track
 //   --demo-hide-show             hides to the tray and comes back, as a tray click would
+//   --demo-restart               restarts, as "Restart now" in the settings would
 //   --demo-size=<w>x<h>          the window at that size (the layout at another height)
 //   --demo-sync=<scene>[,open]   made-up devices for the remote control (SyncMock.qml)
 //   --demo-picker                the device picker with the server's devices (SyncLive.qml;
@@ -98,6 +99,12 @@ Item {
         interval: 2500
         running: root.has("gapless") && Player.playing && Player.currentIndex === 0
         onTriggered: Player.seek(Player.duration - 5)
+    }
+
+    Timer {
+        interval: 2000
+        running: root.has("restart")
+        onTriggered: App.restart()
     }
 
     Timer {

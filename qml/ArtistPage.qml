@@ -100,33 +100,19 @@ Item {
                         verticalAlignment: Image.AlignTop
                         asynchronous: true
                     }
-                    ColumnLayout {
+                    PageTitle {
                         Layout.fillWidth: true
-                        spacing: 4
-                        Kicker {
-                            text: "ARTIST"
-                        }
-                        CopyText {
-                            Layout.fillWidth: true
-                            text: root.name
-                            font.pixelSize: Theme.fontHeadline
-                            font.weight: Font.Bold
-                        }
-                        Text {
-                            text: {
-                                if (!root.loaded)
-                                    return "Loading…"
-                                if (root.error.length > 0)
-                                    return root.error
-                                const parts = []
-                                if (root.albums.length > 0 || root.songs.length === 0)
-                                    parts.push(root.albums.length + (root.albums.length === 1 ? " album" : " albums"))
-                                if (root.songs.length > 0)
-                                    parts.push(root.songs.length + (root.songs.length === 1 ? " track" : " tracks"))
-                                return parts.join(" · ")
-                            }
-                            color: root.error.length > 0 ? Theme.estimated : Theme.textDim
-                            font.pixelSize: Theme.fontBody
+                        kicker: "ARTIST"
+                        title: root.name
+                        loaded: root.loaded
+                        error: root.error
+                        detail: {
+                            const parts = []
+                            if (root.albums.length > 0 || root.songs.length === 0)
+                                parts.push(root.albums.length + (root.albums.length === 1 ? " album" : " albums"))
+                            if (root.songs.length > 0)
+                                parts.push(root.songs.length + (root.songs.length === 1 ? " track" : " tracks"))
+                            return parts.join(" · ")
                         }
                     }
                 }
@@ -162,7 +148,7 @@ Item {
                     id: albumRow
                     visible: root.albums.length > 0
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 196
+                    Layout.preferredHeight: implicitHeight
                     showYear: true
                     albums: root.albums
                     autoScroll: true
@@ -175,26 +161,9 @@ Item {
                     Heading {
                         text: "Picks"
                     }
-                    IconButton {
-                        text: "Play"
-                        labelSize: Theme.fontSmall
-                        implicitHeight: 26
-                        holdToShuffle: true
-                        onActivated: shuffled => Player.playAll(root.picks, null, shuffled)
-                    }
-                    IconButton {
-                        text: "Play next"
-                        labelSize: Theme.fontSmall
-                        implicitHeight: 26
-                        holdToShuffle: true
-                        onActivated: shuffled => Player.playNextAll(root.picks, null, shuffled)
-                    }
-                    IconButton {
-                        text: "Add to queue"
-                        labelSize: Theme.fontSmall
-                        implicitHeight: 26
-                        holdToShuffle: true
-                        onActivated: shuffled => Player.enqueueAll(root.picks, null, shuffled)
+                    PlayActions {
+                        playLabel: "Play"
+                        tracks: root.picks
                     }
                     IconButton {
                         glyph: "shuffle"
@@ -217,26 +186,8 @@ Item {
                     Heading {
                         text: "Tracks"
                     }
-                    IconButton {
-                        text: "Play all"
-                        labelSize: Theme.fontSmall
-                        implicitHeight: 26
-                        holdToShuffle: true
-                        onActivated: shuffled => Player.playAll(root.uniqueSongs, null, shuffled)
-                    }
-                    IconButton {
-                        text: "Play next"
-                        labelSize: Theme.fontSmall
-                        implicitHeight: 26
-                        holdToShuffle: true
-                        onActivated: shuffled => Player.playNextAll(root.uniqueSongs, null, shuffled)
-                    }
-                    IconButton {
-                        text: "Add to queue"
-                        labelSize: Theme.fontSmall
-                        implicitHeight: 26
-                        holdToShuffle: true
-                        onActivated: shuffled => Player.enqueueAll(root.uniqueSongs, null, shuffled)
+                    PlayActions {
+                        tracks: root.uniqueSongs
                     }
                 }
             }

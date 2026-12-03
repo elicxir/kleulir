@@ -44,77 +44,36 @@ Item {
         // The heading stays put; the songs scroll beneath it.
         headerPositioning: ListView.OverlayHeader
 
-        header: Rectangle {
-            z: 3  // above the rows and the section headings
-            color: Theme.panel
-            width: list.width - list.sideMargin
-            height: headerLayout.implicitHeight + 28
+        header: PageHeader {
+            PageTitle {
+                Layout.fillWidth: true
+                kicker: "WORK"
+                title: root.work ? root.work.name : ""
+                loaded: root.loaded
+                error: root.error
+                detail: [root.detail, root.songs.length + " tracks", root.albums.length + " albums"]
+                            .filter(x => x !== "").join(" · ")
+            }
 
-            ColumnLayout {
-                id: headerLayout
-                y: 20
-                width: parent.width
-                spacing: 14
+            Heading {
+                visible: root.albums.length > 0
+                text: "Albums"
+            }
+            AlbumRow {
+                visible: root.albums.length > 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: implicitHeight
+                albums: root.albums
+            }
 
-                ColumnLayout {
-                    spacing: 4
-                    Kicker {
-                        text: "WORK"
-                    }
-                    CopyText {
-                        Layout.fillWidth: true
-                        text: root.work ? root.work.name : ""
-                        font.pixelSize: Theme.fontHeadline
-                        font.weight: Font.Bold
-                    }
-                    Text {
-                        text: !root.loaded ? "Loading…"
-                              : root.error.length > 0 ? root.error
-                              : [root.detail, root.songs.length + " tracks", root.albums.length + " albums"]
-                                    .filter(x => x !== "").join(" · ")
-                        color: root.error.length > 0 ? Theme.estimated : Theme.textDim
-                        font.pixelSize: Theme.fontBody
-                    }
-                }
-
+            RowLayout {
+                visible: root.songs.length > 0
+                spacing: 12
                 Heading {
-                    visible: root.albums.length > 0
-                    text: "Albums"
+                    text: "Tracks"
                 }
-                AlbumRow {
-                    visible: root.albums.length > 0
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 196
-                    albums: root.albums
-                }
-
-                RowLayout {
-                    visible: root.songs.length > 0
-                    spacing: 12
-                    Heading {
-                        text: "Tracks"
-                    }
-                    IconButton {
-                        text: "Play all"
-                        labelSize: Theme.fontSmall
-                        implicitHeight: 26
-                        holdToShuffle: true
-                        onActivated: shuffled => Player.playAll(root.songs, null, shuffled)
-                    }
-                    IconButton {
-                        text: "Play next"
-                        labelSize: Theme.fontSmall
-                        implicitHeight: 26
-                        holdToShuffle: true
-                        onActivated: shuffled => Player.playNextAll(root.songs, null, shuffled)
-                    }
-                    IconButton {
-                        text: "Add to queue"
-                        labelSize: Theme.fontSmall
-                        implicitHeight: 26
-                        holdToShuffle: true
-                        onActivated: shuffled => Player.enqueueAll(root.songs, null, shuffled)
-                    }
+                PlayActions {
+                    tracks: root.songs
                 }
             }
         }
