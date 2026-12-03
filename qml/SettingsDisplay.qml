@@ -3,8 +3,8 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Kleulir
 
-// Settings → Display: the size of everything, the columns and covers of track lists,
-// the font and the mouse wheel.
+// Settings → Display: the size of everything, album covers, the columns and covers of
+// track lists, the font and the mouse wheel.
 SettingsSection {
     title: "Display"
 
@@ -15,6 +15,18 @@ SettingsSection {
         options: [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75].map(s => ({ key: String(s), label: Math.round(s * 100) + "%" }))
         current: String(Math.round(App.uiScale * 100) / 100)
         onPicked: key => App.uiScale = Number(key)
+    }
+
+    SettingRow {
+        Layout.topMargin: 6
+        label: "Album covers"
+        note: "In grids and rows of albums. Applies at once, without a restart."
+        Segmented {
+            options: [{ key: "0.75", label: "Small" }, { key: "1", label: "Normal" },
+                      { key: "1.25", label: "Large" }, { key: "1.5", label: "Larger" }]
+            current: String(Math.round(App.albumSize * 100) / 100)
+            onPicked: key => App.albumSize = Number(key)
+        }
     }
 
     SettingRow {

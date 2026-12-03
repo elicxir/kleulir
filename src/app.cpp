@@ -30,6 +30,10 @@ namespace {
 // What this run started with.
 double startedScale = 1.0;
 QString startedFont;
+// This run put QT_SCALE_FACTOR in its environment itself.
+bool scaleSetHere = false;
+// What restart() passes the next kleulir: this one's process id.
+const char kAfter[] = "--after=";
 // The wheel setting of Windows, read before kleulir puts its own in its place.
 int systemWheel = 3;
 
@@ -100,8 +104,26 @@ bool App::handOverToRunningInstance() {
 void App::applyScale() {
   startedScale = savedScale();
   // On top of the monitor's own scaling. An explicit QT_SCALE_FACTOR from outside wins.
-  if (std::abs(startedScale - 1.0) > 0.001 && !qEnvironmentVariableIsSet("QT_SCALE_FACTOR"))
+  if (std::abs(startedScale - 1.0) > 0.001 && !qEnvironmentVariableIsSet("QT_SCALE_FACTOR")) {
     qputenv("QT_SCALE_FACTOR", QByteArray::number(startedScale, 'f', 2));
+    scaleSetHere = true;
+  }
+}
+
+void App::waitForPrevious(int argc, char* argv[]) {
+  for (int i = 1; i < argc; ++i) {
+    const QByteArray arg(argv[i]);
+    if (!arg.startsWith(kAfter)) continue;
+    const DWORD pid = arg.mid(sizeof(kAfter) - 1).toULong();
+    if (pid == 0) return;
+    // No such process any more: nothing to wait for. Otherwise until it has ended; a
+    // kleulir that hangs on its way out is not waited for longer than this.
+    if (const HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, pid)) {
+      WaitForSingleObject(process, 15000);
+      CloseHandle(process);
+    }
+    return;
+  }
 }
 
 void App::applyFont() {
@@ -169,6 +191,17 @@ void App::setArtistColumnWidth(int pixels) {
   emit changed();
 }
 
+double App::albumSize() const {
+  return std::clamp(settings().value("lists/albumSize", 1.0).toDouble(), 0.5, 2.0);
+}
+
+void App::setAlbumSize(double size) {
+  size = std::clamp(size, 0.5, 2.0);
+  if (std::abs(size - albumSize()) < 0.001) return;
+  settings().setValue("lists/albumSize", size);
+  emit changed();
+}
+
 QString App::queueCover() const {
   const QString source = settings().value("queue/cover", "played").toString();
   return source == "own" || source == "main" ? source : QStringLiteral("played");
@@ -177,6 +210,22 @@ QString App::queueCover() const {
 void App::setQueueCover(const QString& source) {
   if (source == queueCover() || (source != "own" && source != "main" && source != "played")) return;
   settings().setValue("queue/cover", source);
+  emit changed();
+}
+
+bool App::skipButtons() const { return settings().value("playerBar/skipButtons", true).toBool(); }
+
+void App::setSkipButtons(bool shown) {
+  if (shown == skipButtons()) return;
+  settings().setValue("playerBar/skipButtons", shown);
+  emit changed();
+}
+
+bool App::repeatButton() const { return settings().value("playerBar/repeatButton", true).toBool(); }
+
+void App::setRepeatButton(bool shown) {
+  if (shown == repeatButton()) return;
+  settings().setValue("playerBar/repeatButton", shown);
   emit changed();
 }
 
@@ -271,7 +320,18 @@ QString App::saveScreenshot(QQuickWindow* window) const {
 }
 
 void App::restart() {
-  QProcess::startDetached(QCoreApplication::applicationFilePath(), {});
+  QProcess next;
+  next.setProgram(QCoreApplication::applicationFilePath());
+  // The next kleulir waits until this one has gone (waitForPrevious): were it to start
+  // while this one still listens for later launches, it would take itself for one of
+  // those, ask this one to show its window, and exit. Neither would be left.
+  next.setArguments({QString::fromLatin1(kAfter) + QString::number(QCoreApplication::applicationPid())});
+  // The scale this run chose is not one "from outside" for the next: left in the
+  // environment, it would win over the scale just saved.
+  QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+  if (scaleSetHere) environment.remove(QStringLiteral("QT_SCALE_FACTOR"));
+  next.setProcessEnvironment(environment);
+  next.startDetached();
   // exit(), not quit(): quit() asks the window to close, and with the tray option
   // on the window answers by hiding instead.
   QCoreApplication::exit(0);

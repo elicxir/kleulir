@@ -148,7 +148,7 @@ Item {
                     id: albumRow
                     visible: root.albums.length > 0
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 196
+                    Layout.preferredHeight: implicitHeight
                     showYear: true
                     albums: root.albums
                     autoScroll: true

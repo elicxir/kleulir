@@ -105,6 +105,7 @@ qt_add_qml_module(kleulir
     qml/SyncLive.qml
     qml/DevicePicker.qml
     qml/SyncBanner.qml
+    qml/StarMark.qml
     qml/PlayActions.qml
     qml/PlayActionsBar.qml
     qml/PageHeader.qml

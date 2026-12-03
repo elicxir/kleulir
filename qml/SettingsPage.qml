@@ -54,6 +54,32 @@ Flickable {
 
         Divider {}
 
+        SettingsSection {
+            title: "Player bar"
+            spacing: 8
+
+            Hint { text: "Buttons next to Play. Hiding the repeat button turns repeat off as well." }
+
+            Toggle {
+                Layout.topMargin: 4
+                text: "10 seconds back and forward"
+                checked: App.skipButtons
+                onToggled: App.skipButtons = checked
+            }
+            Toggle {
+                text: "Repeat"
+                checked: App.repeatButton
+                onToggled: {
+                    App.repeatButton = checked
+                    // A repeat that cannot be seen or switched off would only puzzle.
+                    if (!checked)
+                        Playback.setRepeat("off")
+                }
+            }
+        }
+
+        Divider {}
+
         SettingsAccent {}
 
         Divider {}

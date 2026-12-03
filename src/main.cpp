@@ -11,6 +11,7 @@
 #include "session.h"
 
 int main(int argc, char* argv[]) {
+  App::waitForPrevious(argc, argv);
   // The display scale has to be in place before Qt creates anything.
   App::applyScale();
 

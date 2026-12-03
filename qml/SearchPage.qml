@@ -98,7 +98,7 @@ Item {
             AlbumRow {
                 visible: root.albums.length > 0
                 Layout.fillWidth: true
-                Layout.preferredHeight: 196
+                Layout.preferredHeight: implicitHeight
                 albums: root.albums
             }
 
