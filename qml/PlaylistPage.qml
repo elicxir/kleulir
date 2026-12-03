@@ -101,15 +101,24 @@ Item {
                     font.pixelSize: Theme.fontBody
                 }
 
-                RowLayout {
+                // On more rows where the window is narrow.
+                Flow {
+                    Layout.fillWidth: true
                     spacing: Theme.gap
                     Layout.topMargin: 10
 
-                    // Held down, both take the tracks in a random order.
+                    // Held down, all three take the tracks in a random order.
                     PlayButton {
                         enabled: root.tracks.length > 0
                         holdToShuffle: true
                         onActivated: shuffled => Player.playAll(root.tracks, null, shuffled)
+                    }
+                    OutlineButton {
+                        glyph: "playNext"
+                        text: "Play next"
+                        enabled: root.tracks.length > 0
+                        holdToShuffle: true
+                        onActivated: shuffled => Player.playNextAll(root.tracks, null, shuffled)
                     }
                     OutlineButton {
                         glyph: "add"
@@ -145,5 +154,24 @@ Item {
                 }
             }
         }
+    }
+
+    // Tracks dragged here (from the queue) go into this playlist.
+    DropArea {
+        id: dropHere
+        anchors.fill: parent
+        enabled: root.playlist !== undefined && root.playlist !== null
+        keys: ["kleulir/tracks"]
+        onDropped: dropped => {
+            Library.addToPlaylist(root.playlist.id, dropped.source.trackIds)
+            dropped.accept()
+        }
+    }
+    Rectangle {
+        anchors.fill: parent
+        visible: dropHere.containsDrag
+        color: Qt.rgba(1, 1, 1, 0.04)
+        border.color: Theme.accent
+        border.width: 2
     }
 }

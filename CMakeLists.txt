@@ -91,6 +91,7 @@ qt_add_qml_module(kleulir
     qml/CopyText.qml
     qml/LinkText.qml
     qml/TrackPicks.qml
+    qml/TrackDragGhost.qml
     qml/Kicker.qml
     qml/Heading.qml
     qml/PlayButton.qml

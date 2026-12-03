@@ -159,10 +159,13 @@ QtObject {
         Playback.append(idsOf(tracks))
     }
 
-    // What a Play or an Add to queue button does: clicked, in order; held down, in a
-    // random order.
+    // What a Play, a Play next or an Add to queue button does: clicked, in order; held
+    // down, in a random order.
     function playAll(tracks, album, inRandomOrder) {
         playTracks(inRandomOrder ? shuffled(tracks) : tracks, album, 0)
+    }
+    function playNextAll(tracks, album, inRandomOrder) {
+        playNextMany(inRandomOrder ? shuffled(tracks) : tracks, album)
     }
     function enqueueAll(tracks, album, inRandomOrder) {
         enqueueMany(inRandomOrder ? shuffled(tracks) : tracks, album)
@@ -195,6 +198,13 @@ QtObject {
         const id = queue.get(from).entryId
         queue.move(from, to, 1)   // shown at once; the server's order follows
         Playback.move(id, to)
+    }
+
+    // Moves an entry to right after the current one.
+    function moveNext(index) {
+        if (index === currentIndex)
+            return
+        move(index, index < currentIndex ? currentIndex : currentIndex + 1)
     }
 
     function clear() { Playback.clear() }

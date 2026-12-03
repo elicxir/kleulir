@@ -90,7 +90,8 @@ Item {
                 required property var modelData
                 width: list.width - 12
                 height: 52
-                color: area.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
+                color: area.containsMouse || dropOn.containsDrag ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
+                border.color: dropOn.containsDrag ? Theme.accent : "transparent"
 
                 RowLayout {
                     anchors.fill: parent
@@ -136,6 +137,16 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: Nav.go({ page: "playlist", playlist: row.modelData })
+                }
+                // Tracks dragged here (from the queue) go into this playlist.
+                DropArea {
+                    id: dropOn
+                    anchors.fill: parent
+                    keys: ["kleulir/tracks"]
+                    onDropped: dropped => {
+                        Library.addToPlaylist(row.modelData.id, dropped.source.trackIds)
+                        dropped.accept()
+                    }
                 }
             }
         }

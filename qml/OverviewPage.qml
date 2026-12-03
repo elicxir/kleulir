@@ -271,6 +271,14 @@ Item {
                     onActivated: shuffled => Player.playAll(root.picks, null, shuffled)
                 }
                 IconButton {
+                    text: "Play next"
+                    labelSize: Theme.fontSmall
+                    implicitHeight: 26
+                    enabled: root.picks.length > 0
+                    holdToShuffle: true
+                    onActivated: shuffled => Player.playNextAll(root.picks, null, shuffled)
+                }
+                IconButton {
                     text: "Add to queue"
                     labelSize: Theme.fontSmall
                     implicitHeight: 26
@@ -288,7 +296,10 @@ Item {
                 // Time until the next set; still while the pointer is on the tracks.
                 Rectangle {
                     visible: pickTimer.running
-                    Layout.preferredWidth: 40
+                    // Shorter where the row is full (a narrow window).
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.maximumWidth: 40
                     Layout.preferredHeight: 3
                     radius: 1.5
                     color: Qt.rgba(1, 1, 1, 0.16)

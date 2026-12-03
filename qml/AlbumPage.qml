@@ -138,15 +138,24 @@ Item {
                             font.pixelSize: Theme.fontBody
                         }
                     }
-                    RowLayout {
+                    // On more rows where the window is narrow.
+                    Flow {
+                        Layout.fillWidth: true
                         spacing: Theme.gap
                         Layout.topMargin: 10
 
-                        // Held down, both take the tracks in a random order.
+                        // Held down, all three take the tracks in a random order.
                         PlayButton {
                             enabled: root.tracks.length > 0
                             holdToShuffle: true
                             onActivated: shuffled => Player.playAll(root.tracks, root.album, shuffled)
+                        }
+                        OutlineButton {
+                            glyph: "playNext"
+                            text: "Play next"
+                            enabled: root.tracks.length > 0
+                            holdToShuffle: true
+                            onActivated: shuffled => Player.playNextAll(root.tracks, root.album, shuffled)
                         }
                         OutlineButton {
                             glyph: "add"

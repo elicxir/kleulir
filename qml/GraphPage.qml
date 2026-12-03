@@ -564,6 +564,7 @@ Item {
                         if (n.track) {
                             out.push({ text: "Play", run: () => Player.playTracks([n.track], null, 0) })
                             out.push({ text: "Play next", run: () => Player.playNextMany([n.track], null) })
+                            out.push({ text: "Add to queue", run: () => Player.enqueueMany([n.track], null) })
                         }
                         if (!n.expanded)
                             out.push({ text: "Expand", run: () => root.expand(n) })

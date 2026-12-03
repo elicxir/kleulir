@@ -125,6 +125,14 @@ Item {
                     }
                     IconButton {
                         visible: root.songs.length > 0
+                        text: "Play next"
+                        labelSize: Theme.fontSmall
+                        implicitHeight: 26
+                        holdToShuffle: true
+                        onActivated: shuffled => Player.playNextAll(root.songs, null, shuffled)
+                    }
+                    IconButton {
+                        visible: root.songs.length > 0
                         text: "Add to queue"
                         labelSize: Theme.fontSmall
                         implicitHeight: 26
