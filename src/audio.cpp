@@ -37,12 +37,14 @@ QString findMpv() {
   return QStandardPaths::findExecutable("mpv.exe", folders);
 }
 
+bool isGainMode(const QString& mode) { return mode == "track" || mode == "album" || mode == "off"; }
+
 }  // namespace
 
 Audio::Audio(QObject* parent) : QObject(parent) {
   const QSettings settings;
   const QString mode = settings.value("audio/replayGain", replayGain_).toString();
-  if (mode == "track" || mode == "album" || mode == "off") replayGain_ = mode;
+  if (isGainMode(mode)) replayGain_ = mode;
   preamp_ = qBound(-15.0, settings.value("audio/preamp", 0.0).toDouble(), 15.0);
   device_ = settings.value("audio/device", device_).toString();
 
@@ -112,7 +114,7 @@ QString Audio::problem() const { return mpv_ ? QString::fromStdString(mpv_->prob
 QString Audio::backendName() const { return mpv_ ? QStringLiteral("mpv") : winrt_->name(); }
 
 void Audio::setReplayGain(const QString& mode) {
-  if (mode == replayGain_ || (mode != "track" && mode != "album" && mode != "off")) return;
+  if (mode == replayGain_ || !isGainMode(mode)) return;
   replayGain_ = mode;
   QSettings().setValue("audio/replayGain", mode);
   if (mpv_) mpv_->set_replay_gain(replayGain_.toStdString(), preamp_);

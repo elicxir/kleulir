@@ -18,29 +18,17 @@
 #include "cache.h"
 
 #include "session.h"
+#include "util.h"
 
 using namespace eos::client;
 
 namespace {
 
-QString qs(const std::string& s) { return QString::fromStdString(s); }
-
-std::vector<std::string> toStd(const QStringList& ids) {
-  std::vector<std::string> out;
-  for (const QString& id : ids) out.push_back(id.toStdString());
-  return out;
-}
-
 QString capitalized(const QString& s) { return s.left(1).toUpper() + s.mid(1); }
 
-// Stars and unstars go to the server through this one thread, in order. Never deleted,
-// for the reason Session::async gives.
+// Stars and unstars go to the server through this one thread, in order.
 QThreadPool* starWrites() {
-  static QThreadPool* const pool = [] {
-    auto* p = new QThreadPool;
-    p->setMaxThreadCount(1);
-    return p;
-  }();
+  static QThreadPool* const pool = newWorkers(1);
   return pool;
 }
 
@@ -111,13 +99,6 @@ QVariantMap trackMap(const Song& s, const QString& work) {
       // ReplayGain of the track in dB; 0 when the file has none.
       {"gain", s.replay_gain ? s.replay_gain->track_gain.value_or(0.0) : 0.0},
   };
-}
-
-QString describe(const Error& e) { return e.offline() ? QStringLiteral("Cannot reach the server.") : qs(e.what()); }
-
-QString describe(const std::exception& e) {
-  if (const auto* error = dynamic_cast<const Error*>(&e)) return describe(*error);
-  return QString::fromUtf8(e.what());
 }
 
 }  // namespace

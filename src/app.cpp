@@ -289,6 +289,8 @@ QString statePath(const QString& name) {
 
 }  // namespace
 
+bool App::screenshotRun() { return !qEnvironmentVariableIsEmpty("KLEULIR_SCREENSHOT"); }
+
 QString App::loadState(const QString& name) {
   QFile file(statePath(name));
   if (!file.open(QIODevice::ReadOnly)) return {};
@@ -298,7 +300,7 @@ QString App::loadState(const QString& name) {
 void App::saveState(const QString& name, const QString& text) {
   // A screenshot run is a test: it shows the saved state but must not change it
   // (a --demo-play run would otherwise replace the everyday queue).
-  if (qEnvironmentVariableIsSet("KLEULIR_SCREENSHOT")) return;
+  if (screenshotRun()) return;
   QSaveFile file(statePath(name));
   if (!file.open(QIODevice::WriteOnly)) return;
   file.write(text.toUtf8());

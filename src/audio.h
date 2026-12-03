@@ -57,9 +57,6 @@ class Audio : public QObject {
   eos::client::Output& output();
   // The output answers the media keys itself (the Windows player); else Playback does.
   bool ownsMediaKeys() const { return !mpv_; }
-  // The volume change, in dB, for a track with this ReplayGain: only the Windows
-  // player needs it (mpv reads the file's tags).
-  double gainFor(double trackGainDb) const { return replayGain_ == "off" ? 0 : trackGainDb + preamp_; }
 
  signals:
   void statusChanged();

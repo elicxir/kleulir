@@ -98,12 +98,13 @@ class App : public QObject {
   Q_INVOKABLE QString saveScreenshot(QQuickWindow* window) const;
 
   // Small state files under %LOCALAPPDATA% (the play queue). `name` is a plain
-  // word; the text is whatever the caller wants back.
-  Q_INVOKABLE QString readState(const QString& name) const { return loadState(name); }
-  Q_INVOKABLE void writeState(const QString& name, const QString& text) const { saveState(name, text); }
-  // The same, for C++ (any thread).
+  // word; the text is whatever the caller wants back. From any thread.
   static QString loadState(const QString& name);
   static void saveState(const QString& name, const QString& text);
+
+  // This run only takes a picture of the window and exits (KLEULIR_SCREENSHOT, see
+  // main.cpp): a test, which must leave the everyday state as it was.
+  static bool screenshotRun();
 
  signals:
   void changed();

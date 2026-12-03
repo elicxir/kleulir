@@ -7,7 +7,6 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSettings>
-#include <QSysInfo>
 #include <QTimer>
 #include <QUuid>
 
@@ -16,6 +15,7 @@
 #include "library.h"
 #include "mediakeys.h"
 #include "session.h"
+#include "util.h"
 
 using eos::client::Player;
 using eos::client::PlayerState;
@@ -24,12 +24,10 @@ using eos::client::SyncState;
 
 namespace {
 
-QString qs(const std::string& s) { return QString::fromStdString(s); }
-
 // A screenshot run is a test: it counts no plays, and plays on its own (nothing
 // shared with the user's devices) unless KLEULIR_SHARED=1, for checking the shared
 // queue against a test server.
-bool screenshotRun() { return qEnvironmentVariableIsSet("KLEULIR_SCREENSHOT"); }
+bool screenshotRun() { return App::screenshotRun(); }
 bool sharedInTests() { return qEnvironmentVariable("KLEULIR_SHARED") == "1"; }
 
 // This device's id for the shared queue: made once, kept with the settings (so a
@@ -174,8 +172,7 @@ void Playback::start(std::shared_ptr<eos::client::Api> api) {
     o.save_local_queue = [server](const SyncState& s) { App::saveState(kQueueState, queueJson(s, server)); };
   }
 
-  const eos::client::SyncDeviceInfo device{deviceId(),
-                                           QStringLiteral("kleulir (%1)").arg(QSysInfo::machineHostName()).toStdString()};
+  const eos::client::SyncDeviceInfo device{deviceId(), Session::deviceName().toStdString()};
   player_ = std::make_unique<Player>(api_, device, Audio::instance()->output(), std::move(o));
   player_->on_change = [this](const PlayerState& s, unsigned what) {
     QMetaObject::invokeMethod(this, [this, s, what] { apply(s, what); });
@@ -366,24 +363,14 @@ void Playback::updateMediaKeys() {
 
 // ---- commands ----
 
-namespace {
-
-std::vector<std::string> ids(const QStringList& list) {
-  std::vector<std::string> out;
-  for (const QString& s : list) out.push_back(s.toStdString());
-  return out;
-}
-
-}  // namespace
-
 void Playback::playTracks(const QStringList& list, int index) {
-  if (player_) player_->play_tracks(ids(list), index);
+  if (player_) player_->play_tracks(toStd(list), index);
 }
 void Playback::append(const QStringList& list) {
-  if (player_) player_->append(ids(list));
+  if (player_) player_->append(toStd(list));
 }
 void Playback::playNext(const QStringList& list) {
-  if (player_) player_->play_next(ids(list));
+  if (player_) player_->play_next(toStd(list));
 }
 void Playback::remove(const QString& entryId) {
   if (player_) player_->remove({entryId.toStdString()});

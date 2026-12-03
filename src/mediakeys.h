@@ -33,6 +33,4 @@ class MediaKeys : public QObject {
 
   struct Impl;
   std::unique_ptr<Impl> impl_;
-  QVariantMap pendingTrack_;
-  State state_ = Stopped;
 };

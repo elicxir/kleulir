@@ -40,6 +40,7 @@ qt_add_qml_module(kleulir
     src/coverprovider.h src/coverprovider.cpp
     src/credentials.h src/credentials.cpp
     src/cache.h src/cache.cpp
+    src/util.h src/util.cpp
     src/app.h src/app.cpp
     src/audio.h src/audio.cpp
     src/audiobackend.h
