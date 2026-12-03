@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QHash>
+#include <QMutex>
 #include <QSet>
 #include <QObject>
 #include <QString>
@@ -199,6 +200,11 @@ class Library : public QObject {
   // reconnecting at start-up) `again`, the call itself, is kept and run once it is.
   void fetch(std::function<void()> again, std::function<QVariantMap(eos::client::Api&)> work,
              std::function<void(const QVariantMap&)> done);
+  // A song of a list that /rest gives (a playlist, the starred songs), for `work`. On eos
+  // with what only /ext tells (its virtual albums, the main album chosen for it): there
+  // is no batch call, so each song is asked for once and that is kept (ext_).
+  QVariantMap listedTrack(eos::client::Api& api, const eos::client::Song& song, bool eos);
+  void forgetExt();
   // Takes the `starred` flags of freshly loaded albums or songs into starred_.
   void absorbStars(const QVariantList& items);
 
@@ -206,6 +212,8 @@ class Library : public QObject {
   QVariantList artists_;
   QVariantList playlists_;
   QHash<QString, QVariantMap> details_;  // albums already fetched this run
+  QMutex extMutex_;                      // ext_ is filled on worker threads
+  QHash<QString, QVariantMap> ext_;      // song id -> its /ext fields, until the next refresh
   QSet<QString> starred_;
   int starRevision_ = 0;
   // Ids whose star is still on its way to the server: answers made meanwhile may not

@@ -138,6 +138,7 @@ void Library::setMainAlbum(const QString& songId, const QString& albumId) {
   };
   apply(true, albumId);
   details_.clear();  // their songs' main albums are now out of date
+  forgetExt();
 
   Session::async([this, api, songId, albumId, had, before, apply] {
     try {
@@ -202,6 +203,7 @@ void Library::reset() {
   ++generation_;
   deferred_.clear();
   details_.clear();
+  forgetExt();
   fresh_ = false;
   if (!albums_.isEmpty()) {
     albums_.clear();
@@ -261,6 +263,7 @@ void Library::refresh() {
   loading_ = true;
   error_.clear();
   details_.clear();
+  forgetExt();
   emit statusChanged();
   const QString cacheFile = cache::folder(Session::instance()->serverUrl()) + "/albums.json";
 
@@ -511,13 +514,45 @@ void Library::fetch(std::function<void()> again, std::function<QVariantMap(Api&)
   });
 }
 
+QVariantMap Library::listedTrack(Api& api, const Song& song, bool eos) {
+  QVariantMap track = trackOf(song, true);
+  if (!eos) return track;
+  const QString id = qs(song.id);
+  QVariantMap ext;
+  {
+    QMutexLocker lock(&extMutex_);
+    ext = ext_.value(id);
+  }
+  if (ext.isEmpty()) {
+    try {
+      const QVariantMap full = trackMap(api.ext_song(song.id), {});
+      for (const char* key : {"virtualAlbumIds", "mainAlbumId", "estimated", "variations"})
+        ext.insert(QLatin1String(key), full.value(QLatin1String(key)));
+    } catch (const std::exception&) {
+      return track;  // as /rest gave it, with its own album
+    }
+    QMutexLocker lock(&extMutex_);
+    ext_.insert(id, ext);
+  }
+  // The rest (its stars, its cover) stays as the list just gave it.
+  track.insert(ext);
+  track.remove("partial");
+  return track;
+}
+
+void Library::forgetExt() {
+  QMutexLocker lock(&extMutex_);
+  ext_.clear();
+}
+
 void Library::loadStarred() {
+  const bool eos = Session::instance()->eosFeatures();
   fetch([this] { loadStarred(); },
-        [](Api& api) {
+        [this, eos](Api& api) {
           QVariantList albums, songs;
           const auto found = api.starred();
           for (const Album& a : found.albums) albums.append(albumMap(a));
-          for (const Song& s : found.songs) songs.append(trackOf(s, true));  // getStarred2 is /rest
+          for (const Song& s : found.songs) songs.append(listedTrack(api, s, eos));  // getStarred2 is /rest
           return QVariantMap{{"albums", albums}, {"songs", songs}};
         },
         [this](const QVariantMap& result) { emit starredLoaded(result); });
@@ -714,12 +749,13 @@ void Library::refreshPlaylists() {
 }
 
 void Library::loadPlaylist(const QString& id) {
+  const bool eos = Session::instance()->eosFeatures();
   fetch([this, id] { loadPlaylist(id); },
-        [id](Api& api) {
+        [this, id, eos](Api& api) {
           const auto p = api.playlist(id.toStdString());
           QVariantMap map = playlistMap(p);
           QVariantList tracks;
-          for (const Song& s : p.songs) tracks.append(trackOf(s, true));  // getPlaylist is /rest
+          for (const Song& s : p.songs) tracks.append(listedTrack(api, s, eos));  // getPlaylist is /rest
           map["tracks"] = tracks;
           return map;
         },
