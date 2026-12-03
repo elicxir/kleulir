@@ -12,6 +12,15 @@ Rectangle {
         const page = Nav.pages[Nav.current.page]
         return page && page.under ? page.under : Nav.current.page
     }
+    // Tracks are being dragged somewhere in the window (Main says so).
+    property bool dragging: false
+    // The playlists are listed under Playlists while that is where the user is, and
+    // while tracks are dragged, as places to drop them.
+    readonly property bool playlistsOpen: currentKey === "playlists" || dragging
+    // The playlist whose page is open, or "".
+    readonly property string openPlaylistId: {
+        return Nav.current.page === "playlist" && Nav.current.playlist ? Nav.current.playlist.id : ""
+    }
 
     // Only pages that exist; Genres and Suggestions come as they are built.
     // Folders, works and compositions are what an eos server adds.
@@ -140,12 +149,16 @@ Rectangle {
                     id: navItem
                     ItemDelegate {
                         id: item
+                        // An open playlist is marked in the list below instead.
                         readonly property bool selected: root.currentKey === slot.modelData.key
+                                                         && !(slot.modelData.key === "playlists" && root.openPlaylistId.length > 0)
                         implicitHeight: 34
                         hoverEnabled: true
                         onClicked: Nav.openPage(slot.modelData.key)
                         background: Rectangle {
-                            color: item.selected ? Theme.raised : item.hovered ? Theme.panel : "transparent"
+                            color: item.selected || newPlaylist.containsDrag ? Theme.raised
+                                   : item.hovered ? Theme.panel : "transparent"
+                            border.color: newPlaylist.containsDrag ? Theme.accent : "transparent"
                             Rectangle {
                                 visible: item.selected
                                 width: 3
@@ -154,19 +167,81 @@ Rectangle {
                             }
                         }
                         contentItem: Text {
-                            text: slot.modelData.label
-                            color: item.selected ? Theme.text : item.hovered ? Theme.text : Theme.textDim
+                            text: newPlaylist.containsDrag ? "New playlist" : slot.modelData.label
+                            color: item.selected || item.hovered || newPlaylist.containsDrag ? Theme.text : Theme.textDim
                             font.pixelSize: Theme.fontBody
                             font.weight: item.selected ? Font.DemiBold : Font.Normal
                             leftPadding: 14
                             verticalAlignment: Text.AlignVCenter
+                        }
+                        // Tracks dropped on Playlists start a new one, named after its first
+                        // song as the track menu's New playlist does.
+                        DropArea {
+                            id: newPlaylist
+                            anchors.fill: parent
+                            enabled: slot.modelData.key === "playlists"
+                            keys: ["kleulir/tracks"]
+                            onDropped: dropped => {
+                                Library.createPlaylist(dropped.source.title, dropped.source.trackIds)
+                                dropped.accept()
+                            }
                         }
                     }
                 }
             }
         }
 
-        Item { Layout.fillHeight: true }
+        // The playlists themselves, under Playlists while it is open (playlistsOpen): click
+        // one to open it, drop tracks on one to add them. Takes the room that is left,
+        // listing anything or not, and scrolls in it.
+        ListView {
+            id: playlists
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            model: root.playlistsOpen ? Library.playlists : []
+            ScrollBar.vertical: ScrollBar {}
+
+            delegate: ItemDelegate {
+                id: entry
+                required property var modelData
+                readonly property bool selected: root.openPlaylistId === modelData.id
+                width: playlists.width
+                implicitHeight: 30
+                hoverEnabled: true
+                onClicked: Nav.go({ page: "playlist", playlist: modelData })
+                background: Rectangle {
+                    color: entry.selected || target.containsDrag ? Theme.raised
+                           : entry.hovered ? Theme.panel : "transparent"
+                    border.color: target.containsDrag ? Theme.accent : "transparent"
+                    Rectangle {
+                        visible: entry.selected
+                        width: 3
+                        height: parent.height
+                        color: Theme.accent
+                    }
+                }
+                contentItem: Text {
+                    text: entry.modelData.name
+                    color: entry.selected || entry.hovered || target.containsDrag ? Theme.text : Theme.textDim
+                    font.pixelSize: Theme.fontSmall
+                    font.weight: entry.selected ? Font.DemiBold : Font.Normal
+                    leftPadding: 26
+                    rightPadding: 8
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
+                DropArea {
+                    id: target
+                    anchors.fill: parent
+                    keys: ["kleulir/tracks"]
+                    onDropped: dropped => {
+                        Library.addToPlaylist(entry.modelData.id, dropped.source.trackIds)
+                        dropped.accept()
+                    }
+                }
+            }
+        }
 
         IconButton {
             Layout.fillWidth: true

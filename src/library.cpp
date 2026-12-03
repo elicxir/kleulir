@@ -701,6 +701,12 @@ QVariantMap playlistMap(const Playlist& p) {
   };
 }
 
+// "Added to <where>", or "Added 3 tracks to <where>".
+QString addedTo(qsizetype count, const QString& where) {
+  const QString added = count == 1 ? QStringLiteral("Added") : QStringLiteral("Added %1 tracks").arg(count);
+  return where.isEmpty() ? added : added + QStringLiteral(" to ") + where;
+}
+
 }  // namespace
 
 void Library::refreshPlaylists() {
@@ -742,9 +748,10 @@ void Library::createPlaylist(const QString& name, const QStringList& songIds) {
     try {
       const auto created = api->create_playlist(name.trimmed().toStdString(), toStd(songIds));
       const QString id = qs(created.id);
-      deliver(api, [this, id, name] {
+      deliver(api, [this, id, name, count = songIds.size()] {
         refreshPlaylists();
         emit playlistCreated(id, name.trimmed());
+        if (count > 0) emit notice(addedTo(count, QStringLiteral("new playlist ") + name.trimmed()));
       });
     } catch (const std::exception& e) {
       report(e);
@@ -760,9 +767,15 @@ void Library::addToPlaylist(const QString& id, const QStringList& songIds) {
       PlaylistUpdate update;
       update.add_song_ids = toStd(songIds);
       api->update_playlist(id.toStdString(), update);
-      deliver(api, [this, id] {
+      deliver(api, [this, id, count = songIds.size()] {
         refreshPlaylists();
         emit playlistChanged(id);
+        QString name;
+        for (const QVariant& p : playlists_) {
+          const QVariantMap map = p.toMap();
+          if (map.value("id").toString() == id) name = map.value("name").toString();
+        }
+        emit notice(addedTo(count, name));
       });
     } catch (const std::exception& e) {
       report(e);

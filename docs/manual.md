@@ -49,7 +49,7 @@ the album.
 
 ## Browsing
 
-**Play** and **Add to queue** buttons, wherever they are, play or add in order
+**Play**, **Play next** and **Add to queue** buttons, wherever they are, play or add in order
 when clicked, and in a random order when held down: the button fills from the
 left while you hold it, and its icon turns to shuffle.
 
@@ -89,7 +89,7 @@ To act on an album:
 
 ![An album](screenshots/album.png)
 
-At the top are **Play**, **Add to queue** and the star, which stars the
+At the top are **Play**, **Play next**, **Add to queue** and the star, which stars the
 album. Below them are the tracks, in the album's order:
 
 - An album with several discs is split by disc.
@@ -116,7 +116,8 @@ An artist's page has three parts:
   the shuffle button next to it picks eight others. Picks appear only when the
   artist has more than eight tracks.
 - **Tracks**: every track that credits them, grouped by role (Artist,
-  Composer, ...). **Play all** plays them; **Add to queue** adds them.
+  Composer, ...). **Play all** plays them; **Play next** and
+  **Add to queue** add them, after the current track or at the end.
 
 On servers other than eos, the page has the albums only.
 
@@ -136,9 +137,19 @@ You can also make one from tracks: right-click them and choose
 **Add to playlist → New playlist**. The new playlist is named after the first
 track; rename it on its page.
 
+While you are on the Playlists page or on a playlist, your playlists are also
+listed in the sidebar, under **Playlists**. Click one to open it.
+
+To add a track from the queue, drag it onto a playlist: the sidebar lists your
+playlists while you drag, and the page of an open playlist takes it too, as do
+the rows of the Playlists page. Drop it on **Playlists** itself to start a new
+one.
+
+A short message at the bottom of the window says when tracks have been added.
+
 A playlist's page has:
 
-- **Play** and **Add to queue**.
+- **Play**, **Play next** (after the current track) and **Add to queue**.
 - **Rename**.
 - **Delete**. Click it twice; the first click only asks you to confirm.
 
@@ -258,11 +269,17 @@ To move around the graph:
 ### The queue
 
 - Double-click an entry to play it.
-- Drag an entry to move it.
+- Drag an entry to move it. The others make room where it will land.
+- Drag an entry onto a playlist (in the sidebar, or the playlist's open page)
+  to add it to that playlist. It stays in the queue.
 - Click **×** to remove it.
 - **Clear** empties the queue.
+- Tracks that have played stay in the queue, out of sight. Beside the number
+  of tracks, **+N played** brings them back and **hide played** tucks them
+  away again.
 
-Right-click an entry for **Play**, **Remove from queue**, **Add to Starred**,
+Right-click an entry for **Play**, **Play next** (moves it up to follow the
+current track), **Remove from queue**, **Add to Starred**,
 **Go to album**, **Copy title**, **Copy album title** and **Show details**.
 
 kleulir remembers the queue and your place in it. The next time it starts, it

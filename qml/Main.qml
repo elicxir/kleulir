@@ -147,6 +147,7 @@ ApplicationWindow {
             spacing: 1
 
             Sidebar {
+                dragging: queuePanel.dragging
                 Layout.preferredWidth: 200
                 Layout.fillHeight: true
             }
@@ -178,6 +179,7 @@ ApplicationWindow {
             }
 
             QueuePanel {
+                id: queuePanel
                 visible: window.queueOpen
                 Layout.preferredWidth: 320
                 Layout.fillHeight: true
@@ -218,7 +220,7 @@ ApplicationWindow {
     }
 
     // A short message: a call to the server failed (say so instead of showing nothing),
-    // or a screenshot was saved.
+    // tracks went into a playlist, or a screenshot was saved.
     Rectangle {
         id: toast
         property string message: ""
@@ -254,6 +256,7 @@ ApplicationWindow {
         Connections {
             target: Library
             function onProblem(message) { toast.show(message) }
+            function onNotice(message) { toast.show(message) }
         }
     }
 

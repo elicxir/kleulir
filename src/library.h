@@ -152,6 +152,9 @@ class Library : public QObject {
   // background was refused; `message` is for the user. A load that fails says so in its
   // own answer instead: the map's `error`, or the `error` beside a list.
   void problem(const QString& message);
+  // Something the user did went through where nothing on screen shows it (tracks added
+  // to a playlist); `message` is for the user.
+  void notice(const QString& message);
   void albumLoaded(const QString& id, const QVariantMap& album);
   void albumFailed(const QString& id, const QString& message);
   void starsChanged();
