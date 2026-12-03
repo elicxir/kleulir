@@ -173,6 +173,14 @@ Item {
                             tip: root.starred ? "Remove from Starred" : "Add to Starred"
                             onClicked: Library.setStarred([root.album.id], !root.starred)
                         }
+                        IconButton {
+                            visible: Session.share
+                            implicitHeight: 36
+                            text: "Share"
+                            tip: "Create a link anyone can play this album with"
+                            enabled: root.tracks.length > 0
+                            onClicked: Server.createShare([root.album.id], root.album.title)
+                        }
                     }
                 }
             }

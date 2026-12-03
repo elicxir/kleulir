@@ -38,7 +38,10 @@ Rectangle {
         { section: Session.username.length > 0 ? Session.username : "YOU" },
         { key: "starred", label: "Starred" },
         { key: "playlists", label: "Playlists" }
-    ])
+    ]).concat(Session.share ? [
+        // While the server has share links on.
+        { key: "shares", label: "Share links" }
+    ] : [])
 
     ColumnLayout {
         anchors.fill: parent

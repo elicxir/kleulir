@@ -36,6 +36,7 @@ qt_add_qml_module(kleulir
   SOURCES
     src/session.h src/session.cpp
     src/library.h src/library.cpp
+    src/server.h src/server.cpp
     src/coverprovider.h src/coverprovider.cpp
     src/credentials.h src/credentials.cpp
     src/cache.h src/cache.cpp
@@ -80,6 +81,7 @@ qt_add_qml_module(kleulir
     qml/ArtistPage.qml
     qml/PlaylistsPage.qml
     qml/PlaylistPage.qml
+    qml/SharesPage.qml
     qml/IndexPage.qml
     qml/FoldersPage.qml
     qml/WorksPage.qml

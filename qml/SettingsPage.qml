@@ -30,6 +30,35 @@ Flickable {
         implicitHeight: 1
         color: Theme.line
     }
+    // A one-line box to type in.
+    component Field: TextField {
+        id: field
+        implicitWidth: 200
+        implicitHeight: 32
+        leftPadding: 10
+        placeholderTextColor: Theme.textFaint
+        color: Theme.text
+        font.pixelSize: Theme.fontBody
+        selectByMouse: true
+        background: Rectangle {
+            color: Theme.raised
+            border.color: field.activeFocus ? Theme.accent : Theme.line
+        }
+    }
+
+    // The users and the server's settings are an administrator's, on an eos server:
+    // read when the page opens, and again when the account becomes one.
+    readonly property bool manages: Session.state === Session.Ready && Session.admin && Session.eosFeatures
+    readonly property int adminCount: Server.users.filter(u => u.admin).length
+    function readServer() {
+        if (manages) {
+            Server.refreshUsers()
+            Server.refreshSettings()
+        }
+    }
+    onManagesChanged: readServer()
+    Component.onCompleted: readServer()
+
     // A labelled on/off row.
     component Toggle: AbstractButton {
         id: toggle
@@ -678,13 +707,256 @@ Flickable {
                 }
             }
 
+            // A password of one's own. The key this device signed in with goes on working.
+            ColumnLayout {
+                id: ownPassword
+                property bool open: false
+                visible: Session.eosFeatures
+                spacing: 8
+                Layout.topMargin: 4
+
+                OutlineButton {
+                    implicitHeight: 34
+                    text: ownPassword.open ? "Cancel" : "Change password"
+                    onClicked: {
+                        ownPassword.open = !ownPassword.open
+                        newPassword.text = ""
+                        repeatPassword.text = ""
+                        if (ownPassword.open)
+                            newPassword.forceActiveFocus()
+                    }
+                }
+                Flow {
+                    visible: ownPassword.open
+                    Layout.fillWidth: true
+                    spacing: Theme.gap
+
+                    Field {
+                        id: newPassword
+                        placeholderText: "New password"
+                        echoMode: TextInput.Password
+                    }
+                    Field {
+                        id: repeatPassword
+                        placeholderText: "Again"
+                        echoMode: TextInput.Password
+                        onAccepted: if (changePassword.enabled) changePassword.clicked()
+                    }
+                    OutlineButton {
+                        id: changePassword
+                        implicitHeight: 32
+                        text: "Change"
+                        enabled: newPassword.text.length > 0 && newPassword.text === repeatPassword.text
+                        onClicked: {
+                            Server.setPassword(Session.username, newPassword.text)
+                            ownPassword.open = false
+                            newPassword.text = ""
+                            repeatPassword.text = ""
+                        }
+                    }
+                }
+                Hint {
+                    visible: ownPassword.open && repeatPassword.text.length > 0 && newPassword.text !== repeatPassword.text
+                    text: "The two don't match."
+                    color: Theme.estimated
+                }
+            }
+
             OutlineButton {
+                id: logoutButton
+                // Two clicks, so a slip does not sign this device out (as a playlist's
+                // Delete). Moving the pointer away takes the first click back.
+                property bool armed: false
                 implicitHeight: 34
                 Layout.topMargin: 4
-                text: "Log out"
+                text: armed ? "Click again to log out" : "Log out"
                 // Forgets this device's key and returns to the login screen.
                 // (The queue stays: on an eos server it is the user's, shared by their devices.)
-                onClicked: Session.logout()
+                onClicked: {
+                    if (armed)
+                        Session.logout()
+                    else
+                        armed = true
+                }
+                onHoveredChanged: if (!hovered) armed = false
+            }
+        }
+
+        Divider { visible: root.manages }
+
+        // ---- Users (administrators) ------------------------------------------
+        ColumnLayout {
+            visible: root.manages
+            spacing: 8
+
+            SectionTitle { text: "Users" }
+            Hint { text: "Who may sign in to this server. An administrator may also change this list and the server's settings." }
+            Hint {
+                visible: Server.usersError.length > 0
+                text: Server.usersError
+                color: Theme.estimated
+            }
+
+            Repeater {
+                model: Server.users
+
+                delegate: ColumnLayout {
+                    id: userRow
+                    required property var modelData
+                    readonly property string name: modelData.username
+                    readonly property bool self: name === Session.username
+                    // The server keeps one administrator: the last one stays what they are.
+                    // One's own role and account are for another administrator to change,
+                    // so a slip does not lock this one out.
+                    readonly property bool locked: self || (modelData.admin && root.adminCount <= 1)
+                    property bool settingPassword: false
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Theme.gap
+
+                        Text {
+                            width: 180
+                            height: 28
+                            text: userRow.name + (userRow.self ? "  (you)" : "")
+                            color: Theme.text
+                            font.pixelSize: Theme.fontBody
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
+                        Toggle {
+                            text: "Administrator"
+                            checked: userRow.modelData.admin
+                            enabled: !userRow.locked
+                            onClicked: Server.setUserAdmin(userRow.name, checked)
+                        }
+                        IconButton {
+                            visible: !userRow.self   // one's own is under Account
+                            text: userRow.settingPassword ? "Cancel" : "Set password"
+                            labelSize: Theme.fontSmall
+                            implicitHeight: 28
+                            onClicked: {
+                                userRow.settingPassword = !userRow.settingPassword
+                                userPassword.text = ""
+                                if (userRow.settingPassword)
+                                    userPassword.forceActiveFocus()
+                            }
+                        }
+                        // Two clicks: with the user go their keys, devices, stars,
+                        // playlists, queue and share links, and none of it comes back.
+                        IconButton {
+                            id: deleteUser
+                            property bool armed: false
+                            visible: !userRow.self
+                            enabled: !userRow.locked
+                            text: armed ? "Click again: deletes their playlists and stars too" : "Delete"
+                            labelSize: Theme.fontSmall
+                            implicitHeight: 28
+                            onClicked: {
+                                if (armed)
+                                    Server.deleteUser(userRow.name)
+                                else
+                                    armed = true
+                            }
+                            onHoveredChanged: if (!hovered) armed = false
+                        }
+                    }
+                    Flow {
+                        visible: userRow.settingPassword
+                        Layout.fillWidth: true
+                        spacing: Theme.gap
+
+                        Field {
+                            id: userPassword
+                            placeholderText: "New password for " + userRow.name
+                            echoMode: TextInput.Password
+                            implicitWidth: 260
+                            onAccepted: if (setUserPassword.enabled) setUserPassword.clicked()
+                        }
+                        OutlineButton {
+                            id: setUserPassword
+                            implicitHeight: 32
+                            text: "Set"
+                            enabled: userPassword.text.length > 0
+                            onClicked: {
+                                Server.setPassword(userRow.name, userPassword.text)
+                                userPassword.text = ""
+                                userRow.settingPassword = false
+                            }
+                        }
+                    }
+                }
+            }
+
+            // A new user. The name: letters, digits, dot, underscore and hyphen.
+            Flow {
+                Layout.fillWidth: true
+                Layout.topMargin: 6
+                spacing: Theme.gap
+
+                Field {
+                    id: addName
+                    implicitWidth: 180
+                    placeholderText: "New user's name"
+                    validator: RegularExpressionValidator { regularExpression: /[A-Za-z0-9._-]{1,64}/ }
+                }
+                Field {
+                    id: addPassword
+                    implicitWidth: 180
+                    placeholderText: "Password"
+                    echoMode: TextInput.Password
+                    onAccepted: if (addUser.enabled) addUser.clicked()
+                }
+                Toggle {
+                    id: addAdmin
+                    implicitHeight: 32
+                    text: "Administrator"
+                }
+                OutlineButton {
+                    id: addUser
+                    implicitHeight: 32
+                    text: "Add user"
+                    enabled: addName.acceptableInput && addPassword.text.length > 0
+                             && !Server.users.some(u => u.username === addName.text)
+                    onClicked: {
+                        Server.createUser(addName.text, addPassword.text, addAdmin.checked)
+                        addName.text = ""
+                        addPassword.text = ""
+                        addAdmin.checked = false
+                    }
+                }
+            }
+        }
+
+        Divider { visible: root.manages }
+
+        // ---- Server (administrators) -----------------------------------------
+        ColumnLayout {
+            visible: root.manages
+            spacing: 8
+
+            SectionTitle { text: "Server" }
+
+            Toggle {
+                id: shareToggle
+                text: "Share links"
+                enabled: Server.settingsKnown
+                checked: Server.shareEnabled
+                onClicked: Server.setShareEnabled(checked)
+                // The click took the switch over; the server's answer has the last word.
+                Connections {
+                    target: Server
+                    function onSettingsChanged() { shareToggle.checked = Server.shareEnabled }
+                }
+            }
+            Hint { text: "With share links on, anyone signed in can make a link to tracks, an album or a playlist, and whoever has the link can play them in a browser without an account. Off, the links stop working but are not deleted." }
+            Hint {
+                visible: Server.settingsKnown && Server.shareEnabled
+                text: Server.sharePublicUrl.length > 0
+                      ? "Links start with " + Server.sharePublicUrl + "."
+                      : "The server has no public address of its own (share.public_url in its config file), so a link starts with the address kleulir reaches it at. That may open only inside your network."
             }
         }
 

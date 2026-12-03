@@ -70,6 +70,12 @@ PopupMenu {
         onTriggered: Library.removeFromPlaylist(root.playlistId, root.rows)
     }
     PopupMenuItem {
+        // A link anyone can play these songs with, while the server has share links on.
+        visible: Session.share
+        text: "Create share link"
+        onTriggered: Server.createShare(root.ids, root.picked === 1 ? root.tracks[0].title : "")
+    }
+    PopupMenuItem {
         text: root.allStarred ? "Remove from Starred" : "Add to Starred"
         onTriggered: Library.setStarred(root.tracks.map(t => t.id), !root.allStarred)
     }

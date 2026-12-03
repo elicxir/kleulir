@@ -258,6 +258,16 @@ ApplicationWindow {
             function onProblem(message) { toast.show(message) }
             function onNotice(message) { toast.show(message) }
         }
+        Connections {
+            target: Server
+            function onProblem(message) { toast.show(message) }
+            function onNotice(message) { toast.show(message) }
+            // A new share link is for handing out: it goes to the clipboard.
+            function onShareCreated(url) {
+                App.copyText(url)
+                toast.show("Share link copied: " + url)
+            }
+        }
     }
 
     LoginPage {
