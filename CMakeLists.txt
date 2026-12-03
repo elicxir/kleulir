@@ -104,6 +104,8 @@ qt_add_qml_module(kleulir
 )
 
 target_include_directories(kleulir PRIVATE src)
+# Settings → About shows it.
+target_compile_definitions(kleulir PRIVATE KLEULIR_VERSION="${PROJECT_VERSION}")
 target_link_libraries(kleulir PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network eos::client advapi32 WindowsApp)
 # C++/WinRT headers (Windows SDK) for the system media player.
 target_compile_options(kleulir PRIVATE /bigobj)

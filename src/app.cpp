@@ -13,6 +13,7 @@
 #include <QImage>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QProcess>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -191,6 +192,22 @@ void App::setScreenshotFolder(const QString& folder) {
     settings().setValue("screenshots/folder", path);
   emit changed();
 }
+
+QString App::version() const { return QStringLiteral(KLEULIR_VERSION); }
+
+QString App::qtVersion() const { return QString::fromLatin1(qVersion()); }
+
+namespace {
+// A file or folder next to kleulir.exe, as a file: URL; "" when it is not there.
+QString besideExe(const QString& name) {
+  const QString path = QCoreApplication::applicationDirPath() + "/" + name;
+  return QFileInfo::exists(path) ? QUrl::fromLocalFile(path).toString() : QString();
+}
+}  // namespace
+
+QString App::licenceUrl() const { return besideExe(QStringLiteral("LICENSE")); }
+
+QString App::thirdPartyUrl() const { return besideExe(QStringLiteral("licenses")); }
 
 bool App::closeToTray() const { return settings().value("tray/closeToTray", false).toBool(); }
 

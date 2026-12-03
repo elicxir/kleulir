@@ -366,6 +366,17 @@ Windows' controlled folder access can stop kleulir from writing to the folder.
 When that happens, the picture is saved somewhere else, and a message says
 where.
 
+### About
+
+kleulir's version, whether it plays through mpv or the Windows media player,
+and the version of Qt it runs on. kleulir is free software under the GNU
+General Public License, version 3 or later, and comes with no warranty.
+
+- **Licence** opens the licence text.
+- **Third-party licences** opens the folder with the licences of the software
+  that comes with kleulir (mpv, Qt and others).
+- **Source code** opens kleulir's page on GitHub.
+
 ## Without mpv
 
 kleulir plays through mpv, which comes in the same folder. If mpv is missing,
@@ -375,7 +386,7 @@ kleulir uses the Windows media player instead, and:
 - the output device can't be chosen.
 - volume levelling is per track only.
 
-**Settings → Account → Playback** shows which one is in use.
+**Settings → About → Playback** shows which one is in use.
 
 ## Keyboard shortcuts
 
