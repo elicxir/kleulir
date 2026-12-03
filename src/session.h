@@ -29,6 +29,9 @@ class Session : public QObject {
   Q_PROPERTY(QString serverLabel READ serverLabel WRITE setServerLabel NOTIFY changed)
   Q_PROPERTY(QString username READ username NOTIFY changed)
   Q_PROPERTY(bool admin READ admin NOTIFY changed)
+  // Share links are on at the server (its administrator's setting), so this account may
+  // make them.
+  Q_PROPERTY(bool share READ share NOTIFY changed)
   // false on a plain OpenSubsonic server: no /ext, so no folders, works or sync.
   Q_PROPERTY(bool eosFeatures READ eosFeatures NOTIFY changed)
   // What GET /ext/info lists (graph, similarity, ...); empty on a plain server.
@@ -53,6 +56,7 @@ class Session : public QObject {
   void setServerLabel(const QString& label);
   QString username() const { return username_; }
   bool admin() const { return admin_; }
+  bool share() const { return share_; }
   bool eosFeatures() const { return eosFeatures_; }
   QStringList serverFeatures() const { return serverFeatures_; }
   Q_INVOKABLE bool hasFeature(const QString& name) const { return serverFeatures_.contains(name); }
@@ -71,6 +75,9 @@ class Session : public QObject {
   Q_INVOKABLE void login(const QString& serverUrl, const QString& username, const QString& password);
   Q_INVOKABLE void logout();
   Q_INVOKABLE void retry();
+  // Asks the server again what this account may do (admin, share): after its role or
+  // the server's settings changed.
+  Q_INVOKABLE void refreshUser();
 
   // Runs `work` on a worker thread and `done` back on the Qt main thread. The
   // workers are kleulir's own: a call still waiting for the server when the app
@@ -91,6 +98,7 @@ class Session : public QObject {
   State state_ = LoggedOut;
   QString serverUrl_, username_, error_;
   bool admin_ = false;
+  bool share_ = false;
   bool eosFeatures_ = false;
   QStringList serverFeatures_;
   bool restoring_ = false;

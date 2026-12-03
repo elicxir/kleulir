@@ -226,6 +226,7 @@ void Session::connectWithKey(const QString& serverUrl, const QString& username, 
         setApi(api);
         username_ = QString::fromStdString(user.username);
         admin_ = user.admin;
+        share_ = user.share;
         eosFeatures_ = eos;
         serverFeatures_ = features;
         restoring_ = false;
@@ -254,6 +255,25 @@ void Session::connectWithKey(const QString& serverUrl, const QString& username, 
   });
 }
 
+void Session::refreshUser() {
+  const auto api = this->api();
+  if (!api) return;
+  const int attempt = attempt_;
+  async([this, api, attempt] {
+    try {
+      const auto user = api->user();
+      onMain([this, user, attempt] {
+        if (attempt != attempt_ || (admin_ == user.admin && share_ == user.share)) return;
+        admin_ = user.admin;
+        share_ = user.share;
+        emit changed();
+      });
+    } catch (const std::exception&) {
+      // What is known stays; the next start asks again.
+    }
+  });
+}
+
 void Session::logout() {
   ++attempt_;  // an answer still on its way must not log us back in
   if (!serverUrl_.isEmpty()) credentials::remove(serverUrl_);
@@ -272,6 +292,7 @@ void Session::logout() {
   setApi(nullptr);
   username_.clear();
   admin_ = false;
+  share_ = false;
   eosFeatures_ = false;
   serverFeatures_.clear();
   restoring_ = false;

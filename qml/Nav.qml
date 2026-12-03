@@ -30,6 +30,7 @@ QtObject {
         starred: { file: "StarredPage.qml" },
         playlists: { file: "PlaylistsPage.qml" },
         playlist: { file: "PlaylistPage.qml", under: "playlists" },
+        shares: { file: "SharesPage.qml" },
         search: { file: "SearchPage.qml" },
         settings: { file: "SettingsPage.qml" },
         song: { file: "SongPage.qml" },

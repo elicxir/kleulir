@@ -26,8 +26,11 @@ If the server can't be reached, the sign-in page shows the saved server with
 **eos** (the extended pages are there) or **OpenSubsonic** (the standard ones
 only). **Name** gives the server a name of your own (say, "Home"), which
 kleulir uses in place of its address where it mentions the server.
-**Log out** returns you to the sign-in page. The queue stays: on eos it is your
-account's, shared by your devices.
+**Change password** (eos) sets a new password for your account; type it
+twice. This device stays signed in.
+**Log out** returns you to the sign-in page. Click it twice; the first click
+only asks you to confirm. The queue stays: on eos it is your account's, shared
+by your devices.
 
 ## The window
 
@@ -155,6 +158,27 @@ A playlist's page has:
 
 To take a track out of a playlist, right-click it on the playlist's page and
 choose **Remove from this playlist**.
+
+### Share links
+
+When the server has share links on (its administrator's choice; see
+*Settings → Server*), you can make a link to tracks, an album or a playlist.
+Whoever has the link can play them in a browser, without an account.
+
+- Right-click tracks or an album and choose **Create share link**, or click
+  **Share** on an album's or a playlist's page.
+- The link is copied to the clipboard, ready to paste.
+- The link keeps the tracks it was made with: a playlist changed later does
+  not change it.
+
+**Share links** in the sidebar lists yours. For each one you can:
+
+- type a description,
+- **Copy link**,
+- set its **Expiry**: a day, a week or a month from now, or never,
+- **Delete** it. Click twice; the first click only asks you to confirm.
+
+It also shows how often the link was opened, and marks one that has expired.
 
 ### Search
 
@@ -373,6 +397,30 @@ type a hex colour such as `#38b48b` and click **Apply**.
 
 kleulir reads albums, artists and playlists from the server when it starts.
 After something changes on the server, click **Refresh** to read them again.
+
+### Users (eos, administrators)
+
+Shown when you are signed in to an eos server as an administrator.
+
+- The list has everyone who may sign in. **Administrator** makes a user one,
+  or takes that away.
+- **Set password** gives a user a new password.
+- **Delete** removes a user. Click twice. Their playlists, stars, devices and
+  share links go with them, and none of it comes back.
+- To add a user, type a name and a password and click **Add user**. A name
+  may have letters, digits, `.`, `_` and `-`.
+
+You can't change your own role or delete yourself here: another administrator
+does that. The server always keeps one administrator.
+
+### Server (eos, administrators)
+
+**Share links** turns share links on or off for everyone on the server. Off,
+existing links stop working but are not deleted.
+
+If the server has no public address set (`share.public_url` in its config
+file), links start with the address kleulir reaches it at, which may open only
+inside your network. Settings says so.
 
 ### Screenshots
 

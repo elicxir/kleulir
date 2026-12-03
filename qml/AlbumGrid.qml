@@ -68,6 +68,11 @@ GridView {
             onTriggered: Library.setStarred([albumMenu.album.id], !albumMenu.starred)
         }
         PopupMenuItem {
+            visible: Session.share
+            text: "Create share link"
+            onTriggered: Server.createShare([albumMenu.album.id], albumMenu.album.title)
+        }
+        PopupMenuItem {
             text: "Open album"
             onTriggered: Nav.openAlbum(albumMenu.album)
         }

@@ -138,6 +138,13 @@ Item {
                             }
                         }
                     }
+                    IconButton {
+                        visible: Session.share
+                        text: "Share"
+                        tip: "Create a link anyone can play this playlist with"
+                        enabled: root.tracks.length > 0
+                        onClicked: Server.createShare([root.playlist.id], root.playlist.name)
+                    }
                     // Two clicks, so a playlist is not lost to a slip.
                     IconButton {
                         id: deleteButton
