@@ -24,6 +24,13 @@ PopupMenu {
     readonly property bool allStarred: {
         return Library.starRevision >= 0 && picked > 0 && tracks.every(t => Library.isStarred(t.id))
     }
+    // The rating every picked song has, or -1 when they differ.
+    readonly property int rating: {
+        if (Library.ratingRevision < 0 || picked === 0)
+            return -1
+        const first = Library.ratingOf(tracks[0].id, tracks[0].rating || 0)
+        return tracks.every(t => Library.ratingOf(t.id, t.rating || 0) === first) ? first : -1
+    }
 
     PopupMenuItem {
         text: root.picked > 1 ? "Play " + root.picked + " tracks" : "Play"
@@ -78,6 +85,37 @@ PopupMenu {
     PopupMenuItem {
         text: root.allStarred ? "Remove from Starred" : "Add to Starred"
         onTriggered: Library.setStarred(root.tracks.map(t => t.id), !root.allStarred)
+    }
+    // For `--demo-track=rating`: the submenu, as pointing at its row would open it.
+    function openRating() {
+        for (let i = 0; i < count; ++i) {
+            const item = itemAt(i)
+            if (item && item.subMenu === ratingMenu) {
+                currentIndex = i
+                item.triggered()
+                return
+            }
+        }
+    }
+    PopupMenu {
+        id: ratingMenu
+        title: "Rating"
+        Instantiator {
+            model: [5, 4, 3, 2, 1, 0]
+            delegate: PopupMenuItem {
+                required property int modelData
+                text: modelData > 0 ? "\u2605".repeat(modelData) + "\u2606".repeat(5 - modelData) : "No rating"
+                checkable: true
+                checked: root.rating === modelData
+                onTriggered: {
+                    Library.setRating(root.ids, modelData)
+                    // A click toggles `checked`; the tick follows the songs' rating instead.
+                    checked = Qt.binding(() => root.rating === modelData)
+                }
+            }
+            onObjectAdded: (index, object) => ratingMenu.insertItem(index, object)
+            onObjectRemoved: (index, object) => ratingMenu.removeItem(object)
+        }
     }
     PopupMenuItem {
         // Every recording of the same music, this one included; only an eos server knows them.

@@ -27,6 +27,8 @@ QtObject {
         album: { file: "AlbumPage.qml", under: "albums" },
         artists: { file: "ArtistsPage.qml" },
         artist: { file: "ArtistPage.qml", under: "artists" },
+        genres: { file: "GenresPage.qml" },
+        genre: { file: "GenrePage.qml", under: "genres" },
         starred: { file: "StarredPage.qml" },
         playlists: { file: "PlaylistsPage.qml" },
         playlist: { file: "PlaylistPage.qml", under: "playlists" },

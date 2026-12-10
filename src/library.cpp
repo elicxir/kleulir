@@ -12,6 +12,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLocale>
+#include <QSettings>
 #include <QThreadPool>
 #include <QTimer>
 
@@ -93,11 +94,27 @@ QVariantMap trackMap(const Song& s, const QString& work) {
       // The album chosen to stand for it (eos); its coverArt above is then that album's.
       {"mainAlbumId", qs(s.main_album_id.value_or(""))},
       {"starred", s.starred.has_value()},
+      // The user's rating, 1 to 5; 0 when there is none.
+      {"rating", s.user_rating.value_or(0)},
       {"estimated", estimated(s.arrangement_provenance.value_or(""))},
       // Other recordings of the same composition (eos only).
       {"variations", s.variation_count},
       // ReplayGain of the track in dB; 0 when the file has none.
       {"gain", s.replay_gain ? s.replay_gain->track_gain.value_or(0.0) : 0.0},
+      // All of the file's ReplayGain values (gains in dB, peaks as amplitude), for a
+      // stream the server converts, which has no tags to read: absent when it has none.
+      {"replayGain", [&s] {
+         QVariantMap rg;
+         if (!s.replay_gain) return rg;
+         const auto put = [&rg](const char* key, const std::optional<double>& v) {
+           if (v) rg.insert(QLatin1String(key), *v);
+         };
+         put("trackGain", s.replay_gain->track_gain);
+         put("albumGain", s.replay_gain->album_gain);
+         put("trackPeak", s.replay_gain->track_peak);
+         put("albumPeak", s.replay_gain->album_peak);
+         return rg;
+       }()},
   };
 }
 
@@ -150,6 +167,71 @@ void Library::setMainAlbum(const QString& songId, const QString& albumId) {
       report(e);
       deliver(api, [had, before, apply] { apply(had, before); });
     }
+  });
+}
+
+bool Library::includeEstimatedSetting() { return QSettings().value("library/includeEstimated", true).toBool(); }
+
+bool Library::includeEstimated() const { return includeEstimatedSetting(); }
+
+void Library::setIncludeEstimated(bool include) {
+  if (include == includeEstimated()) return;
+  QSettings().setValue("library/includeEstimated", include);
+  if (auto api = Session::instance()->api()) api->set_include_estimated(include);
+  emit includeEstimatedChanged();
+  // What was read with the other setting goes; pages opened from now on read anew.
+  details_.clear();
+  forgetExt();
+  if (Session::instance()->state() == Session::Ready) refreshAll();
+}
+
+int Library::ratingOf(const QString& id, int known) const { return ratings_.value(id, known); }
+
+void Library::setRating(const QStringList& ids, int rating) {
+  auto api = Session::instance()->api();
+  rating = qBound(0, rating, 5);
+  if (!api || ids.isEmpty()) return;
+
+  // Shown at once; put back if the server refuses.
+  QHash<QString, std::optional<int>> before;
+  for (const QString& id : ids) {
+    before.insert(id, ratings_.contains(id) ? std::optional(ratings_.value(id)) : std::nullopt);
+    ratings_.insert(id, rating);
+  }
+  ++ratingRevision_;
+  emit ratingsChanged();
+
+  // In order, with the stars: a quick change and another of the same song must reach
+  // the server in that order.
+  starWrites()->start([this, api, ids, rating, before] {
+    QString error;
+    for (const QString& id : ids) {
+      try {
+        api->set_rating(id.toStdString(), rating);
+      } catch (const std::exception& e) {
+        error = describe(e);
+        break;
+      }
+    }
+    if (error.isEmpty()) return;
+    deliver(api, [this, ids, rating, before, error] {
+      bool changed = false;
+      for (const QString& id : ids) {
+        // A later change of the same song stays.
+        if (ratings_.value(id, -1) != rating) continue;
+        const auto was = before.value(id);
+        if (was)
+          ratings_.insert(id, *was);
+        else
+          ratings_.remove(id);
+        changed = true;
+      }
+      if (changed) {
+        ++ratingRevision_;
+        emit ratingsChanged();
+      }
+      emit problem(error);
+    });
   });
 }
 
@@ -219,6 +301,11 @@ void Library::reset() {
   }
   pendingStars_.clear();
   ++starSession_;
+  if (!ratings_.isEmpty()) {
+    ratings_.clear();
+    ++ratingRevision_;
+    emit ratingsChanged();
+  }
   if (!starred_.isEmpty()) {
     starred_.clear();
     ++starRevision_;
@@ -452,6 +539,40 @@ void Library::setStarred(const QStringList& ids, bool starred) {
         emit problem(error);
     });
   });
+}
+
+void Library::loadGenres() {
+  fetch([this] { loadGenres(); },
+        [](Api& api) {
+          auto genres = api.genres();
+          std::sort(genres.begin(), genres.end(), [](const Genre& a, const Genre& b) {
+            return QString::localeAwareCompare(qs(a.name), qs(b.name)) < 0;
+          });
+          QVariantList list;
+          for (const Genre& g : genres) {
+            if (g.name.empty()) continue;
+            list.append(QVariantMap{{"name", qs(g.name)}, {"songCount", g.song_count}, {"albumCount", g.album_count}});
+          }
+          return QVariantMap{{"items", list}};
+        },
+        [this](const QVariantMap& answer) {
+          emit genresLoaded(answer.value("items").toList(), answer.value("error").toString());
+        });
+}
+
+void Library::loadGenre(const QString& name) {
+  fetch([this, name] { loadGenre(name); },
+        [name](Api& api) {
+          QVariantList albums;
+          const int step = 500;
+          for (int offset = 0;; offset += step) {
+            const auto page = api.album_list({.type = "byGenre", .size = step, .offset = offset, .genre = name.toStdString()});
+            for (const Album& a : page) albums.append(albumMap(a));
+            if (static_cast<int>(page.size()) < step) break;
+          }
+          return QVariantMap{{"name", name}, {"albums", albums}};
+        },
+        [this, name](const QVariantMap& genre) { emit genreLoaded(name, genre); });
 }
 
 void Library::search(const QString& query) {
@@ -1166,7 +1287,10 @@ QVariantList songSections(const Song& s, const QVariantMap& albumNav, const QVar
   QStringList genres;
   for (const std::string& g : s.genres) genres << qs(g);
   if (genres.isEmpty() && !s.genre.empty()) genres << qs(s.genre);
-  addRow(rows, QStringLiteral("Genre"), genres.join(QStringLiteral(", ")));
+  QVariantList genreItems;
+  for (const QString& g : std::as_const(genres))
+    genreItems.append(navItem(g, QVariantMap{{"page", "genre"}, {"genre", QVariantMap{{"id", g}, {"name", g}}}}));
+  if (!genreItems.isEmpty()) rows.append(rowOf(QStringLiteral("Genre"), genreItems));
   if (s.duration > 0) {
     const int m = s.duration / 60, sec = s.duration % 60;
     addRow(rows, QStringLiteral("Length"), QStringLiteral("%1:%2").arg(m).arg(sec, 2, 10, QLatin1Char('0')));
@@ -1192,9 +1316,6 @@ QVariantList songSections(const Song& s, const QVariantMap& albumNav, const QVar
   addRow(rows, QStringLiteral("Plays"), QString::number(s.play_count));
   addRow(rows, QStringLiteral("Last played"), localTime(s.played.value_or("")));
   addRow(rows, QStringLiteral("Starred"), localTime(s.starred.value_or("")));
-  if (s.user_rating && *s.user_rating > 0)
-    addRow(rows, QStringLiteral("Rating"),
-           QString(*s.user_rating, QChar(0x2605)) + QString(5 - *s.user_rating, QChar(0x2606)));
   addSection(sections, QStringLiteral("Listening"), rows);
   return sections;
 }

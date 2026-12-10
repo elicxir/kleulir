@@ -46,6 +46,28 @@ ListView {
             return
         rows.clear()
         tracks.forEach(t => rows.append(rowOf(t)))
+        demoTrack()
+    }
+
+    // `--demo-track=<what>`: for the first list with tracks, the first track's menu
+    // ("menu"), its Rating submenu ("rating") or its details ("details").
+    property bool demoDone: false
+    function demoTrack() {
+        const prefix = "--demo-track="
+        const arg = Qt.application.arguments.find(a => a.startsWith(prefix))
+        if (!arg || demoDone || tracks.length === 0)
+            return
+        demoDone = true
+        const what = arg.substring(prefix.length)
+        if (what === "details") {
+            Nav.openSong(tracks[0].id, tracks[0].title)
+            return
+        }
+        Qt.callLater(() => {
+            openMenu(0)
+            if (what === "rating")
+                menu.openRating()
+        })
     }
     // False, touching nothing, when `tracks` is not the rows with some taken out.
     function keepRows() {
