@@ -280,8 +280,8 @@ To move around the graph:
 - **Previous**: goes back to the previous track. After the first three
   seconds of a track, it restarts the current track instead.
 - **Repeat**: each click moves to the next setting: off, the whole queue, the
-  current track. It belongs to the device that plays, so it can't be changed
-  while another device plays.
+  current track. On an eos server it's shared like the queue: set it on any of
+  your devices, and it stays when playback moves to another one.
 - **Seek bar**: drag it, or click it, to move within the track.
 - **Volume**: the slider sets the volume. The speaker icon mutes and unmutes.
   While another device plays, they set that device's volume.
@@ -321,8 +321,8 @@ in a row, it stops.
 On an eos server, the queue and what's playing are shared by every device
 signed in with your account: other copies of kleulir, and other eos players.
 One device makes the sound; the others show the same queue and work as its
-remote control. Play, pause, the seek bar, Next and Previous, the queue and the
-volume all act on the device that plays.
+remote control. Play, pause, the seek bar, Next and Previous, repeat, the queue
+and the volume all act on the device that plays.
 
 - Click **Devices** in the player bar for **Play on**: this computer, the
   device playing (with its volume slider), and the others. Click one to move

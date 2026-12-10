@@ -57,6 +57,7 @@ QString queueJson(const SyncState& s, const QString& server) {
                 {"revision", double(s.revision)}};
   if (s.volume) o["volume"] = *s.volume;
   if (s.muted) o["muted"] = *s.muted;
+  if (s.repeat) o["repeat"] = qs(*s.repeat);
   return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
 }
 
@@ -74,6 +75,7 @@ std::optional<SyncState> readQueue(const QString& server) {
   s.revision = static_cast<int64_t>(o.value("revision").toDouble());
   if (o.contains("volume")) s.volume = o.value("volume").toInt();
   if (o.contains("muted")) s.muted = o.value("muted").toBool();
+  if (o.contains("repeat")) s.repeat = o.value("repeat").toString().toStdString();
   return s;
 }
 

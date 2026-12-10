@@ -47,6 +47,9 @@ class Playback : public QObject {
   Q_PROPERTY(int volume READ volume NOTIFY changed)  // 0..100
   Q_PROPERTY(bool muted READ muted NOTIFY changed)
   Q_PROPERTY(QString repeat READ repeat NOTIFY changed)
+  // The server keeps repeat for all the user's devices (eos 1.3 and later), so a
+  // remote control can set it.
+  Q_PROPERTY(bool repeatShared READ repeatShared NOTIFY changed)
   Q_PROPERTY(bool stalled READ stalled NOTIFY changed)
   Q_PROPERTY(QString currentEntryId READ currentEntryId NOTIFY changed)
   Q_PROPERTY(int currentIndex READ currentIndex NOTIFY changed)
@@ -71,6 +74,7 @@ class Playback : public QObject {
   int volume() const { return state_.volume; }
   bool muted() const { return state_.muted; }
   QString repeat() const { return QString::fromStdString(state_.repeat); }
+  bool repeatShared() const { return !state_.local && state_.shared.repeat.has_value(); }
   bool stalled() const { return state_.stalled; }
   QString currentEntryId() const { return QString::fromStdString(state_.current_entry_id.value_or("")); }
   int currentIndex() const;

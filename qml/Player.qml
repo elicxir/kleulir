@@ -8,7 +8,8 @@ import Kleulir
 // for each entry (title, artist, the album it is shown with, cover, length).
 //
 // Shuffle is not a mode: enqueueShuffled() puts tracks in in a random order.
-// Repeat is this device's own, and counts while this device plays.
+// Repeat is the user's, shared like the queue on an eos server (any device sets it;
+// the playing one plays by it); elsewhere it is this device's own.
 QtObject {
     id: root
 
