@@ -184,9 +184,10 @@ Rectangle {
                     visible: App.repeatButton
                     glyph: Player.repeat === "one" ? "repeatOne" : "repeat"
                     glyphSize: 16
-                    // Repeat is the playing device's own setting; the server keeps none.
-                    enabled: !root.remote
-                    tip: root.remote ? "Repeat is set on " + root.remoteName
+                    // Shared through the server like the queue; an older server keeps none,
+                    // and then it is the playing device's own.
+                    enabled: !root.remote || Playback.repeatShared
+                    tip: root.remote && !Playback.repeatShared ? "Repeat is set on " + root.remoteName
                          : Player.repeat === "all" ? "Repeat: queue" : Player.repeat === "one" ? "Repeat: track" : "Repeat: off"
                     active: Player.repeat !== "off"
                     marked: Player.repeat !== "off"
