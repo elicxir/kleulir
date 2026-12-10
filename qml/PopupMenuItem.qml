@@ -8,6 +8,16 @@ MenuItem {
     // Hidden items take no room.
     height: visible ? implicitHeight : 0
 
+    // A checkable row shows a tick at its end while checked.
+    indicator: Icon {
+        x: root.width - width - 8
+        y: (root.height - height) / 2
+        visible: root.checkable && root.checked
+        name: "check"
+        size: 16
+        color: Theme.text
+    }
+
     // A submenu's row shows where it leads.
     arrow: Icon {
         x: root.width - width - 6

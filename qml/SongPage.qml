@@ -183,6 +183,12 @@ Item {
                             implicitHeight: 26
                             onClicked: Library.setStarred([root.song.id], !root.starred)
                         }
+                        RatingStars {
+                            songId: root.song ? root.song.id : ""
+                            known: root.track ? root.track.rating || 0 : 0
+                            cellHeight: 26
+                            size: 16
+                        }
                         // Other recordings of the same music; only an eos server knows them.
                         IconButton {
                             visible: Session.eosFeatures

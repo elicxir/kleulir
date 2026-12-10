@@ -37,12 +37,17 @@ class Library : public QObject {
   // Read it in the result (`Library.starRevision >= 0 && Library.isStarred(id)`): a
   // compiled binding drops a bare read standing as a statement of its own.
   Q_PROPERTY(int starRevision READ starRevision NOTIFY starsChanged)
+  // Goes up whenever a rating is set here (setRating).
+  Q_PROPERTY(int ratingRevision READ ratingRevision NOTIFY ratingsChanged)
   // Goes up whenever a song's main album is set or cleared here.
   Q_PROPERTY(int mainAlbumRevision READ mainAlbumRevision NOTIFY mainAlbumsChanged)
   // The artists, in reading order: id, name, albumCount, songCount, index ("A", "カ",
   // "#"..., or "" on eos) and coverArt (their picture, or ""). An eos server lists
   // everybody credited on anything; other servers the album artists only.
   Q_PROPERTY(QVariantList artists READ artists NOTIFY artistsChanged)
+  // eos: whether links the server only estimated (by a rule or a language model, not yet
+  // confirmed) are shown. Kept between runs; a change reads the library again.
+  Q_PROPERTY(bool includeEstimated READ includeEstimated WRITE setIncludeEstimated NOTIFY includeEstimatedChanged)
   // The user's playlists: id, name, songCount, duration, owner.
   Q_PROPERTY(QVariantList playlists READ playlists NOTIFY playlistsChanged)
 
@@ -51,6 +56,11 @@ class Library : public QObject {
   // `partial`: /rest told it. On eos that leaves out what only /ext knows (its virtual
   // albums, the main album chosen for it); Playback asks for the rest once it is queued.
   static QVariantMap trackOf(const eos::client::Song& song, bool partial = false);
+
+  // The setting as kept, for the Api's Options (any thread).
+  static bool includeEstimatedSetting();
+  bool includeEstimated() const;
+  void setIncludeEstimated(bool include);
 
   static Library* instance();
   static Library* create(QQmlEngine*, QJSEngine*);
@@ -79,6 +89,12 @@ class Library : public QObject {
   Q_INVOKABLE QString mainAlbumOf(const QString& songId, const QString& known) const;
   // Sets it, or clears it with "". Shown at once; put back if the server refuses.
   Q_INVOKABLE void setMainAlbum(const QString& songId, const QString& albumId);
+  // A song's rating, 0 to 5 (0: none). `known` is what the song's data said (its
+  // `rating`); a rating set here since then wins.
+  int ratingRevision() const { return ratingRevision_; }
+  Q_INVOKABLE int ratingOf(const QString& id, int known) const;
+  // 1 to 5, or 0 to take it away. Shown at once; put back if the server refuses.
+  Q_INVOKABLE void setRating(const QStringList& ids, int rating);
   // Songs or albums. Shown at once; put back if the server refuses. starsSaved says
   // when the server has it.
   Q_INVOKABLE void setStarred(const QStringList& ids, bool starred);
@@ -111,6 +127,11 @@ class Library : public QObject {
   Q_INVOKABLE void removeFromPlaylist(const QString& id, const QVariantList& indexes);
   Q_INVOKABLE void renamePlaylist(const QString& id, const QString& name);
   Q_INVOKABLE void deletePlaylist(const QString& id);
+
+  // Answers with genresLoaded: name, songCount, albumCount, in reading order.
+  Q_INVOKABLE void loadGenres();
+  // Answers with genreLoaded: name and albums (the server's, by name).
+  Q_INVOKABLE void loadGenre(const QString& name);
 
   // ---- eos only (Session.eosFeatures) ----
   // Works are what the server calls titles: the game, film or show music belongs
@@ -165,6 +186,8 @@ class Library : public QObject {
   // on, has it.
   void starsSaved(const QStringList& ids, bool starred);
   void mainAlbumsChanged();
+  void ratingsChanged();
+  void includeEstimatedChanged();
   void searchLoaded(const QString& query, const QVariantMap& result);
   void artistsChanged();
   void playlistsChanged();
@@ -176,6 +199,8 @@ class Library : public QObject {
   void playlistChanged(const QString& id);
   void playlistCreated(const QString& id, const QString& name);
   void playlistDeleted(const QString& id);
+  void genresLoaded(const QVariantList& genres, const QString& error);
+  void genreLoaded(const QString& name, const QVariantMap& genre);
   void worksLoaded(const QVariantList& works, const QString& error);
   void workLoaded(const QString& id, const QVariantMap& work);
   void compositionsLoaded(const QVariantList& compositions, const QString& error);
@@ -226,6 +251,8 @@ class Library : public QObject {
   int starSession_ = 0;  // reset() bumps it: answers to stars from before are dropped
   QHash<QString, QString> mainAlbums_;  // song id -> main album chosen this run ("" cleared)
   int mainAlbumRevision_ = 0;
+  QHash<QString, int> ratings_;  // song id -> rating set this run
+  int ratingRevision_ = 0;
   QList<std::function<void()>> deferred_;  // loads asked for before the session was ready
   bool loading_ = false;
   bool fresh_ = false;  // the list came from the server this run, not from the cache

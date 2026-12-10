@@ -38,6 +38,7 @@ QString findMpv() {
 }
 
 bool isGainMode(const QString& mode) { return mode == "track" || mode == "album" || mode == "off"; }
+bool isFormat(const QString& format) { return format == "original" || format == "opus" || format == "mp3"; }
 
 }  // namespace
 
@@ -46,6 +47,11 @@ Audio::Audio(QObject* parent) : QObject(parent) {
   const QString mode = settings.value("audio/replayGain", replayGain_).toString();
   if (isGainMode(mode)) replayGain_ = mode;
   preamp_ = qBound(-15.0, settings.value("audio/preamp", 0.0).toDouble(), 15.0);
+  fallback_ = qBound(-15.0, settings.value("audio/fallback", 0.0).toDouble(), 15.0);
+  const QString format = settings.value("audio/streamFormat", format_).toString();
+  if (isFormat(format)) format_ = format;
+  bitRate_ = settings.value("audio/streamBitRate", defaultBitRate(format_)).toInt();
+  if (!bitRates(format_).contains(bitRate_)) bitRate_ = defaultBitRate(format_);
   device_ = settings.value("audio/device", device_).toString();
 
   // mpv when there is one (KLEULIR_AUDIO=windows skips it, for comparing the two).
@@ -56,6 +62,7 @@ Audio::Audio(QObject* parent) : QObject(parent) {
     o.client_name = "kleulir";
     o.replay_gain = replayGain_.toStdString();
     o.preamp_db = preamp_;
+    o.fallback_db = replayGain_ == "off" ? 0 : fallback_;
     o.volume = 80;
     mpv_ = std::make_unique<eos::client::Mpv>(o);
     if (mpv_->ok()) {
@@ -117,7 +124,7 @@ void Audio::setReplayGain(const QString& mode) {
   if (mode == replayGain_ || !isGainMode(mode)) return;
   replayGain_ = mode;
   QSettings().setValue("audio/replayGain", mode);
-  if (mpv_) mpv_->set_replay_gain(replayGain_.toStdString(), preamp_);
+  applyGain();
   emit settingsChanged();
 }
 
@@ -126,7 +133,51 @@ void Audio::setPreamp(double db) {
   if (qFuzzyCompare(db + 100, preamp_ + 100)) return;
   preamp_ = db;
   QSettings().setValue("audio/preamp", db);
-  if (mpv_) mpv_->set_replay_gain(replayGain_.toStdString(), preamp_);
+  applyGain();
+  emit settingsChanged();
+}
+
+void Audio::setFallback(double db) {
+  db = qBound(-15.0, db, 15.0);
+  if (qFuzzyCompare(db + 100, fallback_ + 100)) return;
+  fallback_ = db;
+  QSettings().setValue("audio/fallback", db);
+  applyGain();
+  emit settingsChanged();
+}
+
+// mpv applies the fallback even while levelling is off, so it gets none then.
+void Audio::applyGain() {
+  if (mpv_) mpv_->set_replay_gain(replayGain_.toStdString(), preamp_, replayGain_ == "off" ? 0 : fallback_);
+}
+
+// The server's ranges: Opus 32 to 256 kbps, MP3 96 to 320.
+QVariantList Audio::bitRates(const QString& format) {
+  if (format == "opus") return {64, 96, 128, 160, 192, 256};
+  if (format == "mp3") return {128, 192, 256, 320};
+  return {};
+}
+
+int Audio::defaultBitRate(const QString& format) {
+  if (format == "opus") return 128;
+  if (format == "mp3") return 192;
+  return 0;
+}
+
+void Audio::setStreamFormat(const QString& format) {
+  if (format == format_ || !isFormat(format)) return;
+  format_ = format;
+  if (!bitRates(format_).contains(bitRate_)) bitRate_ = defaultBitRate(format_);
+  QSettings settings;
+  settings.setValue("audio/streamFormat", format_);
+  settings.setValue("audio/streamBitRate", bitRate_);
+  emit settingsChanged();
+}
+
+void Audio::setStreamBitRate(int kbps) {
+  if (kbps == bitRate_ || !bitRates(format_).contains(kbps)) return;
+  bitRate_ = kbps;
+  QSettings().setValue("audio/streamBitRate", kbps);
   emit settingsChanged();
 }
 

@@ -7,8 +7,12 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSettings>
+#include <QThreadPool>
 #include <QTimer>
 #include <QUuid>
+
+#include <algorithm>
+#include <cmath>
 
 #include "app.h"
 #include "audio.h"
@@ -54,7 +58,8 @@ QString queueJson(const SyncState& s, const QString& server) {
                 {"queue", entries},
                 {"current", qs(s.current_entry_id.value_or(""))},
                 {"position", double(s.position_ms)},
-                {"revision", double(s.revision)}};
+                {"revision", double(s.revision)},
+                {"at", double(s.at)}};
   if (s.volume) o["volume"] = *s.volume;
   if (s.muted) o["muted"] = *s.muted;
   if (s.repeat) o["repeat"] = qs(*s.repeat);
@@ -73,9 +78,47 @@ std::optional<SyncState> readQueue(const QString& server) {
   if (!current.isEmpty()) s.current_entry_id = current.toStdString();
   s.position_ms = static_cast<int64_t>(o.value("position").toDouble());
   s.revision = static_cast<int64_t>(o.value("revision").toDouble());
+  s.at = static_cast<int64_t>(o.value("at").toDouble());
   if (o.contains("volume")) s.volume = o.value("volume").toInt();
   if (o.contains("muted")) s.muted = o.value("muted").toBool();
   if (o.contains("repeat")) s.repeat = o.value("repeat").toString().toStdString();
+  return s;
+}
+
+// The queue a plain server keeps, as a local queue: what to start from when it is newer
+// than this computer's copy (`mine`) and not the same tracks (most likely the copy this
+// computer sent itself).
+std::optional<SyncState> fromServer(const eos::client::PlayQueue& saved, const std::optional<SyncState>& mine) {
+  if (saved.songs.empty()) return std::nullopt;
+  if (mine) {
+    // A copy saved before kleulir kept the time: this computer's stays.
+    const QDateTime changed = QDateTime::fromString(qs(saved.changed), Qt::ISODateWithMs);
+    if (mine->at <= 0 || !changed.isValid() || changed.toMSecsSinceEpoch() <= mine->at) return std::nullopt;
+    bool same = mine->queue.size() == saved.songs.size();
+    for (size_t i = 0; same && i < saved.songs.size(); ++i) same = mine->queue[i].track_id == saved.songs[i].id;
+    if (same) return std::nullopt;
+  }
+  SyncState s;
+  for (size_t i = 0; i < saved.songs.size(); ++i)
+    s.queue.push_back({"local-" + std::to_string(i + 1), saved.songs[i].id});
+  size_t current = 0;
+  if (saved.current_index && *saved.current_index >= 0 && static_cast<size_t>(*saved.current_index) < s.queue.size())
+    current = static_cast<size_t>(*saved.current_index);
+  else if (saved.current)
+    for (size_t i = 0; i < saved.songs.size(); ++i)
+      if (saved.songs[i].id == *saved.current) {
+        current = i;
+        break;
+      }
+  s.current_entry_id = s.queue[current].entry_id;
+  s.position_ms = saved.position_ms;
+  s.revision = 1;
+  s.at = QDateTime::currentMSecsSinceEpoch();
+  if (mine) {
+    s.volume = mine->volume;
+    s.muted = mine->muted;
+    s.repeat = mine->repeat;
+  }
   return s;
 }
 
@@ -107,12 +150,16 @@ bool isPartial(const QVariantMap& track) { return track.value("partial").toBool(
 
 Playback::Playback(QObject* parent) : QObject(parent) {
   auto* audio = Audio::instance();
-  auto readGain = [this, audio] {
-    gainOff_ = audio->replayGain() == "off";
-    preamp_ = audio->preamp();
+  auto readSound = [this, audio] {
+    QMutexLocker lock(&soundMutex_);
+    sound_.gain = audio->replayGain();
+    sound_.preamp = audio->preamp();
+    sound_.fallback = audio->fallback();
+    sound_.format = audio->streamFormat() == "original" ? QString() : audio->streamFormat();
+    sound_.bitRate = audio->streamBitRate();
   };
-  readGain();
-  connect(audio, &Audio::settingsChanged, this, readGain);
+  readSound();
+  connect(audio, &Audio::settingsChanged, this, readSound);
   connect(audio, &Audio::outputReplaced, this, [this] {
     if (player_) player_->set_output(Audio::instance()->output());
     setUpMediaKeys();
@@ -131,6 +178,10 @@ Playback::Playback(QObject* parent) : QObject(parent) {
     emit positionChanged();
   });
   positionTimer_->start();
+
+  queueSaveTimer_ = new QTimer(this);
+  queueSaveTimer_->setSingleShot(true);
+  connect(queueSaveTimer_, &QTimer::timeout, this, &Playback::sendQueue);
 
   connect(Session::instance(), &Session::changed, this, &Playback::sessionChanged);
   sessionChanged();
@@ -163,18 +214,56 @@ void Playback::sessionChanged() {
 void Playback::start(std::shared_ptr<eos::client::Api> api) {
   stop();
   api_ = std::move(api);
+  const int generation = ++startGeneration_;
+  // A plain OpenSubsonic server keeps a queue of its own (savePlayQueue): another client
+  // may have left a newer one there.
+  if (api_->options().api_key.empty() && !screenshotRun()) {
+    Session::async([this, api = api_, generation] {
+      std::optional<eos::client::PlayQueue> saved;
+      try {
+        saved = api->play_queue();
+      } catch (const std::exception& e) {
+        qWarning("kleulir: the server's play queue could not be read: %s", e.what());
+      }
+      Session::onMain([this, api, generation, saved] {
+        if (generation == startGeneration_ && api == api_) startPlayer(saved);
+      });
+    });
+    return;
+  }
+  startPlayer(std::nullopt);
+}
+
+void Playback::startPlayer(const std::optional<eos::client::PlayQueue>& saved) {
   const QString server = Session::instance()->serverUrl();
 
   eos::client::PlayerOptions o;
   o.track_info = [this](const std::string& id) { return infoOf(id); };
+  // Converted by the server when the settings say so (Audio::streamFormat).
+  o.stream_url = [this, api = api_.get()](const std::string& id) {
+    const Sound s = sound();
+    eos::client::StreamOptions stream;
+    if (!s.format.isEmpty()) {
+      stream.format = s.format.toStdString();
+      stream.max_bit_rate = s.bitRate;
+    }
+    return api->stream_url(id, stream);
+  };
   o.count_plays = !screenshotRun();
   o.pending_plays = readPlays(server);
   o.save_plays = [server](const std::vector<PlayRecord>& plays) { savePlays(plays, server); };
-  // A plain OpenSubsonic server (no API key) has no shared queue: it is kept here.
+  // A plain OpenSubsonic server (no API key) has no shared queue: it is kept here, and
+  // saved to the server as well.
   o.local = screenshotRun() && !sharedInTests();
   if (o.local || api_->options().api_key.empty()) {
-    o.local_queue = readQueue(server);
-    o.save_local_queue = [server](const SyncState& s) { App::saveState(kQueueState, queueJson(s, server)); };
+    const auto mine = readQueue(server);
+    const auto theirs = saved ? fromServer(*saved, mine) : std::nullopt;
+    o.local_queue = theirs ? theirs : mine;
+    const bool toServer = !o.local;
+    o.save_local_queue = [this, server, toServer](const SyncState& s) {
+      App::saveState(kQueueState, queueJson(s, server));
+      if (toServer) QMetaObject::invokeMethod(this, [this, s] { saveToServer(s); });
+    };
   }
 
   const eos::client::SyncDeviceInfo device{deviceId(), Session::deviceName().toStdString()};
@@ -188,6 +277,10 @@ void Playback::start(std::shared_ptr<eos::client::Api> api) {
 }
 
 void Playback::stop() {
+  ++startGeneration_;
+  queueSaveTimer_->stop();
+  queueToSend_.reset();
+  queueSent_.clear();
   if (!player_) return;
   player_.reset();  // stops: the sound and the connection
   api_.reset();
@@ -199,6 +292,44 @@ void Playback::stop() {
   updateMediaKeys();
   emit changed();
   emit queueChanged();
+}
+
+void Playback::saveToServer(const SyncState& s) {
+  if (!player_) return;
+  queueToSend_ = s;
+  QStringList ids;
+  for (const auto& e : s.queue) ids << qs(e.track_id);
+  ids << QString::number(s.current_index() ? static_cast<int>(*s.current_index()) : -1);
+  // Another track or another order: soon. Only the position moved on: twice a minute.
+  const bool changed = ids != queueSent_;
+  const qint64 wait = changed ? 1000 : queueSentAt_ + 30'000 - QDateTime::currentMSecsSinceEpoch();
+  if (!queueSaveTimer_->isActive() || queueSaveTimer_->remainingTime() > wait)
+    queueSaveTimer_->start(static_cast<int>(std::max<qint64>(wait, 0)));
+}
+
+void Playback::sendQueue() {
+  if (!queueToSend_ || !api_) return;
+  const SyncState s = *queueToSend_;
+  queueToSend_.reset();
+  std::vector<std::string> ids;
+  QStringList sent;
+  for (const auto& e : s.queue) {
+    ids.push_back(e.track_id);
+    sent << qs(e.track_id);
+  }
+  const int current = s.current_index() ? static_cast<int>(*s.current_index()) : -1;
+  sent << QString::number(current);
+  queueSent_ = sent;
+  queueSentAt_ = QDateTime::currentMSecsSinceEpoch();
+  // One at a time, in order: an older queue must not land after a newer one.
+  static QThreadPool* const saves = newWorkers(1);
+  saves->start([api = api_, ids = std::move(ids), current, position = s.position_ms] {
+    try {
+      api->save_play_queue(ids, std::max(current, 0), position);
+    } catch (const std::exception& e) {
+      qWarning("kleulir: the play queue could not be saved on the server: %s", e.what());
+    }
+  });
 }
 
 void Playback::apply(const PlayerState& state, unsigned what) {
@@ -327,6 +458,30 @@ void Playback::fetchMissing() {
   });
 }
 
+Playback::Sound Playback::sound() const {
+  QMutexLocker lock(&soundMutex_);
+  return sound_;
+}
+
+namespace {
+
+// The gain for a track of a converted stream, which carries no tags: what mpv would
+// work out from them. The album's values when levelling by album (the track's where
+// there are none), the pre-amp, and no more than its peak allows; the fallback when
+// the track has no values or is not known yet.
+double levelled(const QVariantMap& track, const QString& mode, double preamp, double fallback) {
+  const QVariantMap rg = track.value("replayGain").toMap();
+  const bool album = mode == "album" && rg.contains("albumGain");
+  const QVariant gain = rg.value(album ? "albumGain" : "trackGain");
+  if (!gain.isValid()) return fallback;
+  double db = gain.toDouble() + preamp;
+  const double peak = rg.value(album ? "albumPeak" : "trackPeak").toDouble();
+  if (peak > 0) db = std::min(db, -20 * std::log10(peak));
+  return db;
+}
+
+}  // namespace
+
 // What the output and the system's media display are told (the player's thread).
 eos::client::TrackInfo Playback::infoOf(const std::string& id) {
   eos::client::TrackInfo info;
@@ -341,7 +496,16 @@ eos::client::TrackInfo Playback::infoOf(const std::string& id) {
   info.album = t.value("album").toString().toStdString();
   const QString cover = t.value("coverArt").toString();
   if (!cover.isEmpty() && api_) info.cover_url = api_->cover_art_url(cover.toStdString(), 320);
-  info.gain_db = gainOff_ ? 0 : t.value("gain").toDouble() + preamp_;
+  const Sound s = sound();
+  // A converted stream has no tags: its gain is worked out here, for mpv too.
+  info.tagless = !s.format.isEmpty();
+  if (s.gain == "off")
+    info.gain_db = 0;
+  else if (info.tagless)
+    info.gain_db = levelled(t, s.gain, s.preamp, s.fallback);
+  else  // the Windows player, which reads no tags: the track's value
+    info.gain_db = t.value("replayGain").toMap().contains("trackGain") ? t.value("gain").toDouble() + s.preamp
+                                                                        : s.fallback;
   return info;
 }
 

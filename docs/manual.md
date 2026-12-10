@@ -35,7 +35,8 @@ by your devices.
 ## The window
 
 - **Sidebar** (left): Back and Forward, Search, and the pages. **Library** has
-  Overview, Albums and Artists, plus Folders, Works and Compositions on an eos server.
+  Overview, Albums, Artists and Genres, plus Folders, Works and Compositions on an eos
+  server.
   Under your user name are Starred and Playlists. Settings is at the bottom.
 - **Page** (middle): whatever you opened.
 - **Queue** (right): what plays next. Hide or show it with the button at the
@@ -123,6 +124,12 @@ An artist's page has three parts:
   **Add to queue** add them, after the current track or at the end.
 
 On servers other than eos, the page has the albums only.
+
+### Genres
+
+Every genre the files' tags name, in columns, with a **Filter** box and the
+number of albums and tracks in each. Click a genre to see its albums. The
+genres on a track's details open the same page.
 
 ### Starred
 
@@ -215,6 +222,8 @@ The right-click menu has:
 - **Play**, **Play next** (after the current track), **Add to queue** and
   **Add shuffled to queue**.
 - **Add to playlist**, and **Add to Starred** / **Remove from Starred**.
+- **Rating**: one to five stars, or **No rating**. A tick marks the rating the
+  selected tracks have.
 - **Show all variations** and **Show related graph**. These two need eos and
   apply to a single track; the graph also needs the server to offer it.
 - **Go to album**, **Copy title**, **Copy album title**, and **Show details**.
@@ -240,7 +249,9 @@ Links on the page open the artist, album, work or web page they name.
 Right-click a link to copy it. Plain values can be selected and copied.
 
 At the top are **Play**, **Play next**, **Add to queue** and **Star**, and on
-an eos server **All variations** and **Related graph**.
+an eos server **All variations** and **Related graph**. The five stars after
+them are your rating: click one to rate the track, and click the same star
+again to take the rating away.
 
 On an eos server, **Main album** chooses the album the track is shown with in
 the queue, the player bar, Picks and the album column of track lists, on every
@@ -309,6 +320,10 @@ current track), **Remove from queue**, **Add to Starred**,
 kleulir remembers the queue and your place in it. The next time it starts, it
 shows the same queue but stays silent until you press Play. Play then resumes
 where you left off.
+
+On a server other than eos, kleulir also saves the queue on the server, so
+another player signed in with your account can pick it up. When kleulir starts
+and finds a newer queue there (saved by another player), it takes that one.
 
 If the server can't be reached, or a track fails to load, the track waits at
 its place instead of being skipped. It goes on by itself once playback is
@@ -384,9 +399,13 @@ pending.
 | --- | --- |
 | Volume levelling | Plays tracks at a similar loudness, using the ReplayGain values stored in the files: **Per track**, **Per album** or **Off**. |
 | Pre-amp | Raises or lowers the levelled volume, from −12 to +12 dB. |
+| Without values | The volume, from −12 to +12 dB, for tracks that have no ReplayGain values while levelling is on. |
+| Streaming | **Original** sends the files as they are. **Opus** or **MP3** has the server convert each track at the bit rate chosen next to it, for a slow connection. Applies from the next track that loads. |
 | Output device | Where the sound goes. **System default** follows Windows' default device. |
 
-These settings need mpv; see *Without mpv* below.
+A converted track has no ReplayGain tags, so kleulir levels it with the values
+the server tells it. Per album and the output device need mpv; see *Without
+mpv* below.
 
 ### Accent colour
 
@@ -397,6 +416,10 @@ type a hex colour such as `#38b48b` and click **Apply**.
 
 kleulir reads albums, artists and playlists from the server when it starts.
 After something changes on the server, click **Refresh** to read them again.
+
+On an eos server, **Show links the server only estimated** shows or hides the
+arrangements, compositions and works that a rule or a language model suggested
+and nobody has confirmed yet. Changing it reads the library again.
 
 ### Users (eos, administrators)
 

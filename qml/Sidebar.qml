@@ -22,13 +22,14 @@ Rectangle {
         return Nav.current.page === "playlist" && Nav.current.playlist ? Nav.current.playlist.id : ""
     }
 
-    // Only pages that exist; Genres and Suggestions come as they are built.
+    // Only pages that exist; Suggestions comes when it is built.
     // Folders, works and compositions are what an eos server adds.
     readonly property var entries: [
         { section: "LIBRARY" },
         { key: "overview", label: "Overview" },
         { key: "albums", label: "Albums" },
-        { key: "artists", label: "Artists" }
+        { key: "artists", label: "Artists" },
+        { key: "genres", label: "Genres" }
     ].concat(Session.eosFeatures ? [
         { key: "folders", label: "Folders" },
         { key: "works", label: "Works" },

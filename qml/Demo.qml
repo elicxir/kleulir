@@ -4,8 +4,9 @@ import Kleulir
 // Development aids: `--demo-*` options that open a page or start something by
 // themselves, so a change can be checked in a screenshot run (main.cpp,
 // KLEULIR_SCREENSHOT) without a person clicking. Nothing here runs without such an
-// option. Two more are read where they act: `--demo-first` (IndexPage) and
-// `--demo-song-end` (SongPage).
+// option. Three more are read where they act: `--demo-first` (IndexPage),
+// `--demo-song-end` (SongPage) and `--demo-track=menu|rating|details` (TrackList: the
+// first track's menu, its Rating submenu, or its details).
 //
 //   --demo-settings              the settings page
 //   --demo-page=<name>           that page (starred, artists, playlists, ...)

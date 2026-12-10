@@ -80,6 +80,8 @@ qt_add_qml_module(kleulir
     qml/StarredPage.qml
     qml/ArtistsPage.qml
     qml/ArtistPage.qml
+    qml/GenresPage.qml
+    qml/GenrePage.qml
     qml/PlaylistsPage.qml
     qml/PlaylistPage.qml
     qml/SharesPage.qml
@@ -106,6 +108,7 @@ qt_add_qml_module(kleulir
     qml/DevicePicker.qml
     qml/SyncBanner.qml
     qml/StarMark.qml
+    qml/RatingStars.qml
     qml/PlayActions.qml
     qml/PlayActionsBar.qml
     qml/PageHeader.qml

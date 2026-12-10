@@ -107,6 +107,19 @@ Flickable {
                     font.pixelSize: Theme.fontSmall
                 }
             }
+
+            // eos: links a rule or a language model worked out, not yet confirmed.
+            Toggle {
+                visible: Session.eosFeatures
+                Layout.topMargin: 8
+                text: "Show links the server only estimated"
+                checked: Library.includeEstimated
+                onToggled: Library.includeEstimated = checked
+            }
+            Hint {
+                visible: Session.eosFeatures
+                text: "Arrangements, compositions and works that a rule or a language model suggested and nobody has confirmed yet. A track's details mark them in amber, and the related graph draws them dashed. Turned off, kleulir leaves them out everywhere."
+            }
         }
 
         Divider {}

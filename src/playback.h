@@ -124,7 +124,13 @@ class Playback : public QObject {
   explicit Playback(QObject* parent = nullptr);
   void sessionChanged();
   void start(std::shared_ptr<eos::client::Api> api);
+  // `saved`: the queue a plain server keeps (getPlayQueue), when it could be read.
+  void startPlayer(const std::optional<eos::client::PlayQueue>& saved);
   void stop();
+  // A plain server: the local queue goes to it too (savePlayQueue), so another client
+  // finds it. At once when the tracks or the current one change, else now and then.
+  void saveToServer(const eos::client::SyncState& s);
+  void sendQueue();
   void apply(const eos::client::PlayerState& state, unsigned what);
   void fetchMissing();
   void updateMediaKeys();
@@ -136,13 +142,26 @@ class Playback : public QObject {
   eos::client::PlayerState state_;
   double position_ = 0;
   QTimer* positionTimer_ = nullptr;
+  int startGeneration_ = 0;  // a start() still reading the server's queue is dropped by a newer one
+  QTimer* queueSaveTimer_ = nullptr;
+  std::optional<eos::client::SyncState> queueToSend_;
+  QStringList queueSent_;     // the track ids last sent, then the current index
+  qint64 queueSentAt_ = 0;    // when (ms since the epoch)
   MediaKeys* keys_ = nullptr;  // with an output that leaves the media keys to us (mpv)
 
   mutable QMutex tracksMutex_;  // tracks_ is read on the player's thread too
   QHash<QString, QVariantMap> tracks_;
   QSet<QString> fetching_;
   int tracksRevision_ = 0;
-  // The ReplayGain settings, for the player's thread (the Windows player's gain).
-  std::atomic<bool> gainOff_{false};
-  std::atomic<double> preamp_{0};
+  // The sound settings (Audio's), for the player's thread: the gain a track is given
+  // and the stream it is played from.
+  struct Sound {
+    QString gain = QStringLiteral("track");  // track, album, off
+    double preamp = 0, fallback = 0;
+    QString format;  // "" for the original file, else opus or mp3
+    int bitRate = 0;
+  };
+  Sound sound() const;
+  mutable QMutex soundMutex_;
+  Sound sound_;
 };

@@ -9,6 +9,7 @@
 #include <QUrl>
 
 #include "credentials.h"
+#include "library.h"
 #include "util.h"
 
 using eos::client::Api;
@@ -37,6 +38,7 @@ Options optionsFor(const QString& url, const QString& secret = {}, const QString
   Options o;
   o.base_url = url.toStdString();
   o.client_name = "kleulir";
+  o.include_estimated = Library::includeEstimatedSetting();
   if (secret.startsWith(kTokenMark)) {
     const QString rest = secret.mid(kTokenMark.size());
     const qsizetype colon = rest.indexOf(QLatin1Char(':'));
